@@ -29,7 +29,8 @@ from .assistant import _KEY as CONVERSATION, Assistant
 WORKING = "Claude is working on it. Stop it or wait."
 
 COOKIE = "studio_session"
-_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
+_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp",
+          ".woff2": "font/woff2"}
 DENIED_PAGE = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>{config.APP_NAME}</title>
 <link rel="icon" type="image/svg+xml" href="/static/icon.svg"><script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/app.css">

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-studio="metabase">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,7 @@
   <title>Metabase Claude Studio</title>
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
   <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/brand.css">
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/pages.css">
   <link rel="stylesheet" href="/static/attach.css">
@@ -35,12 +36,15 @@
       </p>
     </aside>
 
-    <main class="main">
-      <header id="top" class="topbar" hidden>
+    <main class="main view-turn">
+      <header id="top" class="topbar flood edged" hidden>
+        <div id="topArt" class="top-art" aria-hidden="true"></div>
+        <span id="topStamp" class="stamp top-stamp" data-stamp="Live" aria-hidden="true" hidden></span>
         <div class="titles">
           <h1 id="title"></h1>
           <span id="status" role="status"></span>
         </div>
+        <div id="topLede" class="top-lede"></div>
         <div class="top-actions">
           <button id="refreshAll" class="btn" type="button" title="Run every card's query again"><span class="label">Refresh data</span></button>
           <button id="openLive" class="btn" type="button" hidden><span class="label">Open in Metabase</span></button>
@@ -57,7 +61,7 @@
           <div id="notice" class="notice" hidden></div>
           <div id="filters" class="filters" hidden></div>
           <div id="grid" class="grid"></div>
-          <div id="empty" class="empty" hidden>
+          <div id="empty" class="empty flood" hidden>
             <div id="emptyMark" class="empty-mark"></div>
             <h1 id="emptyTitle">No dashboards yet</h1>
             <p>Describe the one you want and Claude plans it, then builds it here with your data.</p>

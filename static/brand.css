@@ -1,0 +1,454 @@
+/* The studios' shared look, one definition copied as it is into every studio (Website Studio, Job Studio, LinkedIn Studio,
+   the Metabase studio, Reverse Engineer, Cloud Studio). A studio names itself on <html data-studio="…">: its own colour,
+   the one its icon wears, comes from the table below, and every other colour is made from it, so each studio is its own
+   at a glance and all six are one family. The page loads this first; the studio's own stylesheet after it holds that
+   studio's own parts and its layout: this file sets how things look, never where a studio's panes go. What only some
+   studios do is asked for on <html>: data-scroll="panes" (the page itself never scrolls, its panes do) and
+   data-narrow="pull" (under 1180 px the menu pulls out from a bar). No framework, nothing from outside the PC (the fonts
+   are in fonts/, the art in art/), WCAG 2.2 AA, every motion still under prefers-reduced-motion. docs/the-look.md says
+   how a page uses it, and the bar every page clears.
+   Sections: fonts · colours · base · the menu · controls · panels · dialogs · toasts · empty states · the bar's pieces ·
+   motion · a narrow window */
+
+/* ───────────── fonts: Bricolage Grotesque, the display voice; Caveat, the hand, once a screen at most (both SIL Open Font
+   License 1.1: fonts/*-OFL.txt) ───────────── */
+@font-face { font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 200 800; font-display: swap;
+  src: url("fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 200 800; font-display: swap;
+  src: url("fonts/bricolage-grotesque-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Caveat"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("fonts/caveat-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* ───────────── colours ───────────── */
+/* each studio's own: --brand, its icon's colour (drawn things only, never words on white); --accent-dark, words and
+   buttons on a dark page; --ground, deep, under the menu */
+:root                         { --brand: #3355e0; --accent-dark: #8ea2ff; --ground: #172150; }
+:root[data-studio="website"]  { --brand: #e0367a; --accent-dark: #ff8ab8; --ground: #4a0e2a; }
+:root[data-studio="job"]      { --brand: #0e9f6e; --accent-dark: #4fd9a0; --ground: #0a3a2b; }
+:root[data-studio="linkedin"] { --brand: #2563eb; --accent-dark: #8aadff; --ground: #0f2358; }
+:root[data-studio="metabase"] { --brand: #7c3aed; --accent-dark: #bba3ff; --ground: #2a1162; }
+:root[data-studio="reverse"]  { --brand: #f59e0b; --accent-dark: #fbbf4d; --ground: #432a08; }
+:root[data-studio="cloud"]    { --brand: #06b6d4; --accent-dark: #5dd9ee; --ground: #08354a; }
+
+/* every other colour, made from those three by dev/brand_tokens.py (CSS's color-mix in oklab, worked out ahead) and
+   written as plain hex, because code reads them (a chart's colours, a test's contrast); that script checks every pair
+   that carries words at WCAG AA, for all six studios in both themes. --accent: words and buttons (4.5:1 on the page,
+   white on it); --flood: a band of the studio's colour (white words on it, and on --flood-deep); --flood-soft: a pale
+   band; --seal: a figure's seal (--on-seal on it); --toast, --menu-btn: grounds with words on them. */
+:root { --bg: #eaeef3; --surface: #ffffff; --surface-2: #e4e9ef; --surface-3: #d3dbe3; --line: #d1d8e0; --line-2: #b7c2cd; --text: #121924; --text-2: #384249; --text-3: #495459; --field-border: #667176; --accent: #3355e0; --accent-hover: #2642b1; --on-accent: #ffffff; --accent-soft: #e2eafe; --accent-soft-2: #cedcfc; --accent-ink: #233da6; --menu: #172150; --menu-2: #0e1639; --on-menu: #f5f9f7; --on-menu-2: #cacfdb; --menu-current: #1f3078; --menu-bar: #92aef5; --menu-btn: #c1d2fb; --menu-btn-hover: #dbe5fd; --toast: #111940; --flood: #3355e0; --flood-deep: #2b46b5; --on-flood: #ffffff; --on-flood-2: #e4ecfe; --flood-soft: #d5dff3; --seal: #f7c548; --on-seal: #2b2000; }
+:root[data-studio="website"] { --bg: #f8edeb; --surface: #ffffff; --surface-2: #f2e8e7; --surface-3: #e8d9d7; --line: #e5d6d5; --line-2: #d2bfbd; --text: #231519; --text-2: #473e3f; --text-3: #565150; --field-border: #746e6d; --accent: #c0215f; --accent-hover: #98184a; --on-accent: #ffffff; --accent-soft: #ffe7ed; --accent-soft-2: #ffd7e0; --accent-ink: #8e1644; --menu: #4a0e2a; --menu-2: #35071c; --on-menu: #f5f9f7; --on-menu-2: #dbcbd0; --menu-current: #741941; --menu-bar: #f8a3ba; --menu-btn: #feccd8; --menu-btn-hover: #ffe2e9; --toast: #3b0920; --flood: #c0215f; --flood-deep: #9d1c50; --on-flood: #ffffff; --on-flood-2: #fbe6ea; --flood-soft: #f8dbdf; --seal: #f7c548; --on-seal: #2b2000; }
+:root[data-studio="job"] { --bg: #ecf2eb; --surface: #ffffff; --surface-2: #e6ede6; --surface-3: #d6e1d6; --line: #d3ded4; --line-2: #bacabc; --text: #121f19; --text-2: #38473f; --text-3: #4a5850; --field-border: #67756d; --accent: #087a52; --accent-hover: #055f3f; --on-accent: #ffffff; --accent-soft: #e5f3eb; --accent-soft-2: #d3eade; --accent-ink: #04593b; --menu: #0a3a2b; --menu-2: #05281d; --on-menu: #f5f9f7; --on-menu-2: #cbd4d0; --menu-current: #0d563e; --menu-bar: #9bcfb4; --menu-btn: #c7e4d5; --menu-btn-hover: #dff0e7; --toast: #062e21; --flood: #087a52; --flood-deep: #0a6747; --on-flood: #ffffff; --on-flood-2: #e4efe9; --flood-soft: #d9e9dd; --seal: #f7c548; --on-seal: #2b2000; }
+:root[data-studio="linkedin"] { --bg: #eaeff4; --surface: #ffffff; --surface-2: #e4eaef; --surface-3: #d3dce4; --line: #d1dae1; --line-2: #b7c4ce; --text: #101a26; --text-2: #36424b; --text-3: #48555a; --field-border: #657278; --accent: #1d4fd7; --accent-hover: #153daa; --on-accent: #ffffff; --accent-soft: #e2ecff; --accent-soft-2: #cedffe; --accent-ink: #13389f; --menu: #0f2358; --menu-2: #08173f; --on-menu: #f5f9f7; --on-menu-2: #c9d0dd; --menu-current: #163581; --menu-bar: #91b5fa; --menu-btn: #c0d6fe; --menu-btn-hover: #dbe8ff; --toast: #0a1b46; --flood: #1d4fd7; --flood-deep: #1942b1; --on-flood: #ffffff; --on-flood-2: #e2ebfd; --flood-soft: #d4e1f5; --seal: #f7c548; --on-seal: #2b2000; }
+:root[data-studio="metabase"] { --bg: #eeedf4; --surface: #ffffff; --surface-2: #e9e8ef; --surface-3: #dad9e4; --line: #d7d7e2; --line-2: #c0c0ce; --text: #171729; --text-2: #3b404d; --text-3: #4d535d; --field-border: #69707a; --accent: #6b2bd6; --accent-hover: #5320a9; --on-accent: #ffffff; --accent-soft: #ece8ff; --accent-soft-2: #ded8ff; --accent-ink: #4e1d9e; --menu: #2a1162; --menu-2: #1c0947; --on-menu: #f5f9f7; --on-menu-2: #cecde0; --menu-current: #411d89; --menu-bar: #b7a5fc; --menu-btn: #d6cdff; --menu-btn-hover: #e7e2ff; --toast: #200c4f; --flood: #6b2bd6; --flood-deep: #5823b4; --on-flood: #ffffff; --on-flood-2: #ebe8fd; --flood-soft: #e0dcf6; --seal: #f7c548; --on-seal: #2b2000; }
+:root[data-studio="reverse"] { --bg: #f7f2e8; --surface: #ffffff; --surface-2: #f2ede4; --surface-3: #e7e1d3; --line: #e5ded0; --line-2: #d1cab7; --text: #201b11; --text-2: #434339; --text-3: #53554b; --field-border: #707268; --accent: #a8520a; --accent-hover: #843f06; --on-accent: #ffffff; --accent-soft: #fff3e6; --accent-soft-2: #ffebd5; --accent-ink: #7c3b05; --menu: #432a08; --menu-2: #2f1c04; --on-menu: #f5f9f7; --on-menu-2: #d7d0c9; --menu-current: #744a0c; --menu-bar: #fcd09d; --menu-btn: #fee5c9; --menu-btn-hover: #fff0e0; --toast: #352005; --flood: #a8520a; --flood-deep: #8a470b; --on-flood: #ffffff; --on-flood-2: #f6eae3; --flood-soft: #f8ead6; --seal: #fff1d6; --on-seal: #2b2000; }
+:root[data-studio="cloud"] { --bg: #edf3f1; --surface: #ffffff; --surface-2: #e7efed; --surface-3: #d7e3e0; --line: #d4e0dd; --line-2: #bcccc9; --text: #111e22; --text-2: #374647; --text-3: #495757; --field-border: #667474; --accent: #0b7189; --accent-hover: #07586b; --on-accent: #ffffff; --accent-soft: #e7f6fa; --accent-soft-2: #d7eff6; --accent-ink: #065264; --menu: #08354a; --menu-2: #042535; --on-menu: #f5f9f7; --on-menu-2: #cbd3d8; --menu-current: #0b5971; --menu-bar: #a1dbea; --menu-btn: #cbebf3; --menu-btn-hover: #e2f4f8; --toast: #05293b; --flood: #0b7189; --flood-deep: #0b5f77; --on-flood: #ffffff; --on-flood-2: #e4edf0; --flood-soft: #dbedee; --seal: #f7c548; --on-seal: #2b2000; }
+:root {
+  color-scheme: light;
+  /* the tones every studio shares, and a blue for news and for steps along the way */
+  --info: #2457c5; --info-soft: #e7eefc;
+  --ok: #0f7446; --ok-soft: #e0f4e8; --warn: #8a5800; --warn-soft: #fcefd2; --warn-ink: #5f3d00;
+  --bad: #b92c1b; --bad-soft: #fde8e4;
+  --scrim: color-mix(in oklab, var(--ground) 55%, transparent);
+  --menu-hover: rgb(255 255 255 / .09); --menu-line: rgb(255 255 255 / .12);
+  --shadow-1: 0 1px 2px color-mix(in oklab, var(--ground) 10%, transparent);
+  --shadow-2: 0 2px 4px color-mix(in oklab, var(--ground) 6%, transparent), 0 12px 26px -8px color-mix(in oklab, var(--ground) 22%, transparent);
+  --shadow-3: 0 34px 80px -12px color-mix(in oklab, var(--ground) 42%, transparent), 0 10px 24px -10px color-mix(in oklab, var(--ground) 28%, transparent);
+  --radius: 14px; --radius-s: 10px; --radius-l: 18px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --display: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --hand: "Caveat", "Ink Free", "Segoe Print", cursive;
+  --mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --ease: cubic-bezier(.22, 1, .36, 1);        /* quick to answer, soft to land */
+  --spring: cubic-bezier(.34, 1.56, .64, 1);   /* a little past, and back */
+  /* a hand-drawn stroke, drawn in the studio's colour under a page's title (a mask: the colour is the element's) */
+  --swoosh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14'%3E%3Cpath d='M3 9.5C24 4.5 50 3 74 4.6c16 1.1 28 3.2 43-1.6' fill='none' stroke='%23000' stroke-width='4.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  --sparkle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 5.6 4.9 9.6 10.5 10.5-5.6.9-9.6 4.9-10.5 10.5C11.1 16.9 7.1 12.9 1.5 12 7.1 11.1 11.1 7.1 12 1.5z'/%3E%3C/svg%3E");
+  --sidebar-w: 248px;
+}
+
+:root[data-theme="dark"] { --bg: #0d1217; --surface: #151b20; --surface-2: #1b2428; --surface-3: #263139; --line: #232d35; --line-2: #34414c; --text: #eaf0ec; --text-2: #b6bfba; --text-3: #8f9993; --field-border: #6e7772; --accent: #8ea2ff; --accent-hover: #9fb1ff; --on-accent: #060b24; --accent-soft: #121c30; --accent-soft-2: #152344; --accent-ink: #a5b7ff; --menu: #0f1731; --menu-2: #090f1e; --on-menu: #f5f9f7; --on-menu-2: #cacfdb; --menu-current: #192961; --menu-bar: #92aef5; --menu-btn: #c1d2fb; --menu-btn-hover: #dbe5fd; --toast: #111940; --flood: #233689; --flood-deep: #111e53; --on-flood: #ffffff; --on-flood-2: #dce2f0; --flood-soft: #101825; --seal: #f2c04a; --on-seal: #2b2000; }
+:root[data-theme="dark"][data-studio="website"] { --bg: #161111; --surface: #1e1a1a; --surface-2: #272322; --surface-3: #382f2f; --line: #332c2c; --line-2: #4b3f3f; --text: #eaf0ec; --text-2: #b6bfba; --text-3: #8f9993; --field-border: #6e7772; --accent: #ff8ab8; --accent-hover: #ff9ec3; --on-accent: #200310; --accent-soft: #30191f; --accent-soft-2: #441e29; --accent-ink: #ffa5c7; --menu: #2e0d1b; --menu-2: #1c0910; --on-menu: #f5f9f7; --on-menu-2: #dbcbd0; --menu-current: #5e1a35; --menu-bar: #f8a3ba; --menu-btn: #feccd8; --menu-btn-hover: #ffe2e9; --toast: #3b0920; --flood: #851e4a; --flood-deep: #500e2a; --on-flood: #ffffff; --on-flood-2: #f0dfe3; --flood-soft: #251519; --seal: #f2c04a; --on-seal: #2b2000; }
+:root[data-theme="dark"][data-studio="job"] { --bg: #0e1411; --surface: #151e1a; --surface-2: #1d2721; --surface-3: #28362f; --line: #25322b; --line-2: #36473e; --text: #eaf0ec; --text-2: #b6bfba; --text-3: #8f9993; --field-border: #6e7772; --accent: #4fd9a0; --accent-hover: #75e0af; --on-accent: #021810; --accent-soft: #14261d; --accent-soft-2: #173426; --accent-ink: #81e2b5; --menu: #0b251b; --menu-2: #071710; --on-menu: #f5f9f7; --on-menu-2: #cbd4d0; --menu-current: #114632; --menu-bar: #9bcfb4; --menu-btn: #c7e4d5; --menu-btn-hover: #dff0e7; --toast: #062e21; --flood: #0e6246; --flood-deep: #053a28; --on-flood: #ffffff; --on-flood-2: #dee8e3; --flood-soft: #111e18; --seal: #f2c04a; --on-seal: #2b2000; }
+:root[data-theme="dark"][data-studio="linkedin"] { --bg: #0d1217; --surface: #141c20; --surface-2: #1b2429; --surface-3: #26323a; --line: #232e35; --line-2: #34424d; --text: #eaf0ec; --text-2: #b6bfba; --text-3: #8f9993; --field-border: #6e7772; --accent: #8aadff; --accent-hover: #9cbbff; --on-accent: #030c28; --accent-soft: #111e32; --accent-soft-2: #142646; --accent-ink: #a3c0ff; --menu: #0b1836; --menu-2: #061021; --on-menu: #f5f9f7; --on-menu-2: #c9d0dd; --menu-current: #132d67; --menu-bar: #91b5fa; --menu-btn: #c0d6fe; --menu-btn-hover: #dbe8ff; --toast: #0a1b46; --flood: #183d93; --flood-deep: #0a2259; --on-flood: #ffffff; --on-flood-2: #dce3f1; --flood-soft: #0f1926; --seal: #f2c04a; --on-seal: #2b2000; }
+:root[data-theme="dark"][data-studio="metabase"] { --bg: #101117; --surface: #181b20; --surface-2: #202329; --surface-3: #2c2f3a; --line: #292c36; --line-2: #3c3f4d; --text: #eaf0ec; --text-2: #b6bfba; --text-3: #8f9993; --field-border: #6e7772; --accent: #bba3ff; --accent-hover: #c5b2ff; --on-accent: #10042d; --accent-soft: #1e1932; --accent-soft-2: #281f47; --accent-ink: #c9b8ff; --menu: #1a103c; --menu-2: #0f0b24; --on-menu: #f5f9f7; --on-menu-2: #cecde0; --menu-current: #351d6d; --menu-bar: #b7a5fc; --menu-btn: #d6cdff; --menu-btn-hover: #e7e2ff; --toast: #200c4f; --flood: #4b219a; --flood-deep: #2b105e; --on-flood: #ffffff; --on-flood-2: #e2e0f3; --flood-soft: #181626; --seal: #f2c04a; --on-seal: #2b2000; }
+:root[data-theme="dark"][data-studio="reverse"] { --bg: #16140f; --surface: #1e1e18; --surface-2: #27271f; --surface-3: #38362b; --line: #333228; --line-2: #4a483a; --text: #eaf0ec; --text-2: #b6bfba; --text-3: #8f9993; --field-border: #6e7772; --accent: #fbbf4d; --accent-hover: #fcca71; --on-accent: #1d1002; --accent-soft: #322616; --accent-soft-2: #473419; --accent-ink: #fdce7d; --menu: #291c09; --menu-2: #191106; --on-menu: #f5f9f7; --on-menu-2: #d7d0c9; --menu-current: #603f10; --menu-bar: #fcd09d; --menu-btn: #fee5c9; --menu-btn-hover: #fff0e0; --toast: #352005; --flood: #89580e; --flood-deep: #533305; --on-flood: #ffffff; --on-flood-2: #eee7de; --flood-soft: #261e13; --seal: #ffe7b3; --on-seal: #2b2000; }
+:root[data-theme="dark"][data-studio="cloud"] { --bg: #0e1515; --surface: #161f1e; --surface-2: #1d2827; --surface-3: #293737; --line: #253333; --line-2: #384a49; --text: #eaf0ec; --text-2: #b6bfba; --text-3: #8f9993; --field-border: #6e7772; --accent: #5dd9ee; --accent-hover: #7ee0f1; --on-accent: #021520; --accent-soft: #152a2d; --accent-soft-2: #193940; --accent-ink: #89e2f2; --menu: #0a222d; --menu-2: #07151b; --on-menu: #f5f9f7; --on-menu-2: #cbd3d8; --menu-current: #114a5a; --menu-bar: #a1dbea; --menu-btn: #cbebf3; --menu-btn-hover: #e2f4f8; --toast: #05293b; --flood: #0c6881; --flood-deep: #043e4e; --on-flood: #ffffff; --on-flood-2: #dfe9ed; --flood-soft: #132123; --seal: #f2c04a; --on-seal: #2b2000; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --info: #8fb2ff; --info-soft: #1a2647;
+  --ok: #56c690; --ok-soft: #11301f; --warn: #e7b655; --warn-soft: #33280e; --warn-ink: #f0cf8a;
+  --bad: #ff8573; --bad-soft: #3a1914;
+  --scrim: rgb(0 0 0 / .6);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .35);
+  --shadow-2: 0 2px 4px rgb(0 0 0 / .3), 0 12px 28px -8px rgb(0 0 0 / .55);
+  --shadow-3: 0 34px 90px -12px rgb(0 0 0 / .75), 0 10px 24px -10px rgb(0 0 0 / .5);
+}
+
+/* ───────────── base: kept small, so a studio's own spacing and layout stay its own ───────────── */
+*, *::before, *::after { box-sizing: border-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+/* a studio whose panes scroll inside themselves asks for it (<html data-scroll="panes">): the page never scrolls or bounces */
+:root[data-scroll="panes"], :root[data-scroll="panes"] body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+h1, h2, h3, h4, h5 { font-family: var(--display); font-weight: 700; letter-spacing: -.015em; }
+::selection { background: color-mix(in oklab, var(--brand) 30%, transparent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.icon { flex: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.grow { flex: 1; }
+
+/* ───────────── the menu: the studio's own ground, its tabs and where you are (the studio's own stylesheet places it) ───────────── */
+/* the ground: the studio's colour, deep, lit from the top corner, with a fine grain of dots */
+.sidebar, .narrow-bar { color: var(--on-menu);
+  background:
+    radial-gradient(130% 55% at 0% 0%, color-mix(in oklab, var(--brand) 32%, transparent), transparent 70%),
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / .08) 1px, transparent 1.5px) 0 0 / 16px 16px,
+    linear-gradient(180deg, var(--menu), var(--menu-2));
+  background-color: var(--menu); }   /* the ground as a colour too, under its light and dots, for anything that reads it */
+.brand { display: flex; align-items: center; gap: 11px; padding: 4px 6px 18px; white-space: nowrap; }
+.brand-text { display: grid; gap: 3px; min-width: 0; line-height: 1.1; }
+.brand-text > span { font: 750 18px/1.1 var(--display); letter-spacing: -.02em; color: var(--on-menu); }
+.brand-text small { font: 600 16.5px/1 var(--hand); color: var(--on-menu-2); transform: rotate(-2deg); transform-origin: 0 50%; }
+.logo { flex: none; width: 38px; height: 38px; border-radius: 11px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 8px 18px -6px rgb(0 0 0 / .55); transition: transform .5s var(--spring); }
+.brand:hover .logo { transform: rotate(-8deg) scale(1.06); }
+.side-label { padding: 18px 10px 6px; font: 700 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--on-menu-2); }
+.nav { flex: 1; min-height: 0; display: grid; gap: 2px; align-content: start; overflow: hidden auto; scrollbar-color: rgb(255 255 255 / .22) transparent; }
+.nav-item { all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 7px 10px; border-radius: 11px; color: var(--on-menu-2); cursor: pointer; transition: background-color .16s, color .16s; }
+.nav-item:hover { background: var(--menu-hover); color: var(--on-menu); }
+.nav-item:focus-visible { outline: 2px solid var(--on-menu); outline-offset: -2px; }
+/* where you are (aria-current "true" or "page", as a studio marks it): a lighter tint of the studio's colour, inside the
+   menu, a bar of it at the row's edge and the name in bold (a colour alone does not tell it) */
+.nav-item:is([aria-current="true"], [aria-current="page"]), .nav-item:is([aria-current="true"], [aria-current="page"]):hover {
+  background: var(--menu-current); color: var(--on-menu); box-shadow: inset 3px 0 0 var(--menu-bar); }
+.nav-text { flex: 1; min-width: 0; display: grid; }
+.nav-text .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-item:is([aria-current="true"], [aria-current="page"]) .name { font-weight: 700; }
+.side-links { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--menu-line); }
+.side-links .nav-item { flex: 0 1 auto; gap: 8px; padding: 7px 8px; }
+.side-links .nav-item:first-child { flex: 1 1 auto; }
+.sidebar > .side-foot { display: flex; gap: 8px; margin: 12px 8px 4px; font-size: 12px; line-height: 1.45; color: var(--on-menu-2); }
+.side-foot .icon { margin-top: 2px; }
+/* the menu's own buttons, light on its ground */
+:is(.sidebar, .narrow-bar) .btn.ghost { color: var(--on-menu-2); }
+:is(.sidebar, .narrow-bar) .btn.ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--menu-hover); color: var(--on-menu); }
+:is(.sidebar, .narrow-bar) .btn:focus-visible { outline-color: var(--on-menu); }
+.sidebar .btn.soft { --h: 38px; margin-bottom: 4px; border: 0; background: var(--menu-btn); color: var(--menu);
+  font-weight: 700; box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--ground) 18%, transparent), 0 8px 20px -10px rgb(0 0 0 / .6); }
+.sidebar .btn.soft:hover:not(:disabled, [aria-disabled="true"]) { background: var(--menu-btn-hover); }
+
+.dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
+.dot.new { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
+.pulse { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+
+/* the notices across the top of the page */
+.banners .notice { margin-bottom: 0; align-items: center; }
+.banners .notice .btn { flex: none; }
+.banners .notice.busy { background: var(--accent-soft); color: var(--accent-ink); }
+.banners .notice .pulse { margin: 0 4px; }
+.page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.page-head h1 { font: 750 28px/1.15 var(--display); letter-spacing: -.026em; }
+/* a page's title, underlined by hand in the studio's colour, the stroke drawing itself in */
+.page-head h1::after, .swoosh::after { content: ""; display: block; width: 60px; height: 9px; margin-top: 3px; background: var(--brand);
+  -webkit-mask: var(--swoosh) no-repeat 0 0 / 100% 100%; mask: var(--swoosh) no-repeat 0 0 / 100% 100%; animation: draw .8s var(--ease) .15s both; }
+
+/* ───────────── controls ───────────── */
+.btn { --h: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: var(--h);
+  padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--surface);
+  color: var(--text); font: 600 13.5px var(--font); white-space: nowrap; cursor: pointer; text-decoration: none;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--ground) 7%, transparent);
+  transition: background-color .15s, border-color .15s, color .15s, box-shadow .22s, transform .22s var(--ease); }
+/* every press answers: the button rises under the pointer and gives way when pressed */
+.btn:hover:not(:disabled, [aria-disabled="true"]) { border-color: color-mix(in oklab, var(--accent) 38%, var(--line-2)); box-shadow: var(--shadow-2); transform: translateY(-1px); }
+.btn:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(0) scale(.97); box-shadow: var(--shadow-1); transition-duration: .08s; }
+/* a button at work (core.whileBusy) looks as a disabled one does, and keeps the focus */
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.btn.primary { border-color: var(--accent-hover); color: var(--on-accent); font-weight: 650; background-color: var(--accent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 93%, #fff), var(--accent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 1px 2px color-mix(in oklab, var(--accent) 35%, transparent), 0 8px 18px -8px color-mix(in oklab, var(--accent) 75%, transparent); }
+.btn.primary:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--accent-hover);
+  background: linear-gradient(180deg, var(--accent), var(--accent-hover));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 12px 24px -10px color-mix(in oklab, var(--accent) 85%, transparent); }
+.btn.soft { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); box-shadow: none; }
+.btn.soft:hover:not(:disabled, [aria-disabled="true"]) { background: var(--accent-soft-2); border-color: transparent; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); box-shadow: none; }
+.btn.ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--surface-2); border-color: transparent; color: var(--text); box-shadow: none; transform: none; }
+.btn.danger { color: var(--bad); }
+.btn.danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--bad-soft); border-color: color-mix(in oklab, var(--bad) 35%, var(--line-2)); }
+.btn.small { --h: 28px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; }
+.btn.square { width: var(--h); padding: 0; }
+.btn.wide { width: 100%; justify-content: flex-start; }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.segmented { display: flex; gap: 6px; flex-wrap: wrap; }
+/* an icon says what its button does as the pointer comes: fetch turns, a link leans out, add turns to a cross… */
+.btn .icon { transition: transform .4s var(--spring); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-refresh) { transform: rotate(160deg); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-external) { transform: translate(1.5px, -1.5px); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-plus) { transform: rotate(90deg); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-sparkle) { transform: rotate(14deg) scale(1.15); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-down) { transform: translateY(2px); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-back) { transform: translateX(-2px); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-copy, .i-people, .i-eye, .i-calendar, .i-file, .i-folder) { transform: scale(1.12); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-moon) { transform: rotate(-24deg); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) :is(.i-sun) { transform: rotate(60deg); }
+
+.input { width: 100%; height: 36px; padding: 0 11px; border: 1px solid var(--field-border); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text); font: inherit; transition: border-color .15s, box-shadow .22s; }
+.input:hover:not(:focus, :disabled) { border-color: color-mix(in oklab, var(--accent) 55%, var(--field-border)); }
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 17%, transparent); }
+.input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.input::placeholder { color: var(--text-3); }
+textarea.input { height: auto; padding: 9px 11px; resize: vertical; line-height: 1.45; }
+select.input { cursor: pointer; }
+
+/* a chip: a small fact in its colour, its edge a touch deeper than its fill */
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 999px;
+  background: var(--surface-3); color: var(--text-2); font-size: 12px; font-weight: 650; white-space: nowrap;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 15%, transparent); }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.busy { background: var(--accent-soft); color: var(--accent-ink); }
+.chip.quiet { background: transparent; color: var(--text-2); font-weight: 550; box-shadow: inset 0 0 0 1px var(--line-2); }
+
+.notice { flex: none; display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; padding: 12px 15px; border-radius: var(--radius);
+  background: var(--warn-soft); color: var(--warn-ink); box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 14%, transparent); }
+.notice.bad { background: var(--bad-soft); color: var(--bad); }
+.notice .icon { margin-top: 2px; }
+.notice > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* ───────────── panels and forms ───────────── */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); box-shadow: var(--shadow-1); }
+.panel-head { display: flex; align-items: flex-start; gap: 13px; padding: 16px 20px; border-bottom: 1px solid var(--line);
+  border-radius: calc(var(--radius-l) - 1px) calc(var(--radius-l) - 1px) 0 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--brand) 6%, var(--surface)), var(--surface)); }
+.panel-head > div { flex: 1; min-width: 0; }
+/* a panel's mark: a sticker in the studio's colour, set on a little slant, that squares up as you come to it */
+.panel-mark { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px;
+  background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 18%, transparent);
+  transform: rotate(-5deg); transition: transform .45s var(--spring); }
+.panel:hover .panel-mark, .panel:focus-within .panel-mark { transform: rotate(0) scale(1.05); }
+.panel-head h2 { font: 700 16.5px/1.3 var(--display); letter-spacing: -.012em; width: fit-content; }
+.panel-head p { margin-top: 2px; font-size: 13px; color: var(--text-2); }
+.panel p { max-width: 75ch; }   /* a card's words in lines you can read, however wide the page grows */
+.form { display: grid; gap: 14px; padding: 18px 20px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.field { display: grid; gap: 5px; align-content: start; min-width: 0; border: 0; margin: 0; padding: 0; }
+.field-label { font-size: 12.5px; font-weight: 650; color: var(--text-2); padding: 0; }
+.field-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.field-hint { font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
+.field-hint.said { color: var(--bad); }
+.field.wide { grid-column: 1 / -1; }
+.found-row, .secret-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.found-row .input, .secret-row .input { flex: 1 1 auto; min-width: 0; }
+/* a key: plain text drawn as dots, never a password box (Chrome offers to save those); the eye adds .shown */
+.input.secret:not(.shown) { -webkit-text-security: disc; }
+.result { display: flex; gap: 8px; padding: 10px 13px; border-radius: var(--radius-s); font-size: 13px; overflow-wrap: anywhere;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 12%, transparent); }
+.result .icon { margin-top: 2px; }
+.result > div { flex: 1; min-width: 0; }
+.result.ok { background: var(--ok-soft); color: var(--ok); }
+.result.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.result.bad { background: var(--bad-soft); color: var(--bad); }
+.result.soft { background: var(--surface-2); color: var(--text-2); }
+.form-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.form-foot .said { flex: 1 1 220px; font-size: 13px; color: var(--bad); }
+.check { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.check input { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+
+/* ───────────── dialogs: rising into place over the dimmed, softly blurred page ───────────── */
+.modal { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px; border: 1px solid var(--line);
+  border-radius: 22px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-3); }
+.modal[open] { animation: modal-in .34s var(--ease) both; }
+.modal:focus-visible { outline: none; }
+.modal::backdrop { background: var(--scrim); backdrop-filter: blur(4px) saturate(1.1); }
+.modal[open]::backdrop { animation: fade-in .24s ease both; }
+.modal h2 { margin-bottom: 14px; font: 750 21px/1.25 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.modal p { margin-top: 12px; }
+.modal.wide { width: min(860px, calc(100vw - 32px)); }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* ───────────── toasts: what a button did, or why it could not, rising at the foot of the page beside the menu ───────────── */
+.toasts { position: fixed; left: calc(var(--sidebar-w) + 18px); bottom: 18px; z-index: 50; display: grid; gap: 8px; justify-items: start;
+  max-width: calc(100vw - var(--sidebar-w) - 36px); }
+.toast { display: flex; align-items: center; gap: 10px; max-width: min(460px, 100%); padding: 10px 12px 10px 16px; border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / .1); background: var(--toast); color: #f3f7f5;
+  box-shadow: inset 4px 0 0 var(--brand), var(--shadow-3); font-size: 13.5px; animation: toast-in .5s var(--spring) both; }
+.toast > svg, .toast .btn { flex: none; }
+.toast > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }   /* a long file name wraps: its buttons stay in view */
+.toast.bad { box-shadow: inset 4px 0 0 #ff8573, var(--shadow-3); }
+.toast button { color: inherit; }
+.toast .btn { --h: 26px; background: transparent; border-color: transparent; box-shadow: none; color: inherit; }
+.toast .btn:hover:not(:disabled, [aria-disabled="true"]) { background: rgb(255 255 255 / .12); border-color: transparent; box-shadow: none; transform: none; }
+.toast .btn:focus-visible { outline-color: #fff; }
+.toast .btn.act { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ───────────── empty states: a mark you can't miss, a few words, and what to do ───────────── */
+.empty-pane { min-height: 100%; display: grid; place-items: center; padding: 40px 24px; }
+.empty-card { max-width: 46ch; display: grid; gap: 10px; justify-items: center; text-align: center; color: var(--text-2); }
+.empty-card .panel-mark { position: relative; width: 88px; height: 88px; margin: 6px 0 18px; border-radius: 28px; color: #fff;
+  background: linear-gradient(155deg, color-mix(in oklab, var(--brand) 78%, #fff), var(--brand) 55%, color-mix(in oklab, var(--brand) 80%, var(--ground)));
+  box-shadow: 0 0 0 10px color-mix(in oklab, var(--brand) 13%, transparent), 0 0 0 21px color-mix(in oklab, var(--brand) 6%, transparent),
+    0 24px 44px -14px color-mix(in oklab, var(--brand) 75%, transparent), inset 0 1px 0 rgb(255 255 255 / .35);
+  transform: rotate(-6deg); animation: bob 2.4s ease-in-out 2; }
+.empty-card .panel-mark .icon { width: 38px; height: 38px; stroke-width: 1.8; }
+.empty-card .panel-mark::after { content: ""; position: absolute; top: -14px; right: -16px; width: 26px; height: 26px; background: #f7c548;
+  -webkit-mask: var(--sparkle) no-repeat center / contain; mask: var(--sparkle) no-repeat center / contain; animation: twinkle 1.6s var(--ease) 3; }
+.empty-card h2 { font: 750 25px/1.2 var(--display); letter-spacing: -.024em; color: var(--text); }
+.empty-card p { font-size: 14px; line-height: 1.55; }
+
+/* ───────────── the bar's pieces (docs/the-look.md): what keeps a page from being a plain template. A band of the studio's
+   own colour (a flood) with its edge dealt to the studio, its stickers (art/: ChatGPT's drawings, one style for all six),
+   figures on seals, a rubber stamp for a state, a note in a quick hand whose arrow draws itself in. Each is a class a page
+   takes up; brand.js moves them. ───────────── */
+:root {
+  --edge-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 14' preserveAspectRatio='none'%3E%3Cpath d='M0.0 0.0 L96.0 0.0 L96.0 1.0 L94.0 1.1 L92.0 1.2 L90.0 1.5 L88.0 1.8 L86.0 2.2 L84.0 2.8 L82.0 3.3 L80.0 4.0 L78.0 4.7 L76.0 5.4 L74.0 6.2 L72.0 7.0 L70.0 7.8 L68.0 8.6 L66.0 9.3 L64.0 10.0 L62.0 10.7 L60.0 11.2 L58.0 11.8 L56.0 12.2 L54.0 12.5 L52.0 12.8 L50.0 12.9 L48.0 13.0 L46.0 12.9 L44.0 12.8 L42.0 12.5 L40.0 12.2 L38.0 11.8 L36.0 11.2 L34.0 10.7 L32.0 10.0 L30.0 9.3 L28.0 8.6 L26.0 7.8 L24.0 7.0 L22.0 6.2 L20.0 5.4 L18.0 4.7 L16.0 4.0 L14.0 3.3 L12.0 2.8 L10.0 2.2 L8.0 1.8 L6.0 1.5 L4.0 1.2 L2.0 1.1 L0.0 1.0 Z'/%3E%3C/svg%3E"); /* 96 wide */
+  --edge-scallop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 14' preserveAspectRatio='none'%3E%3Cpath d='M0.0 0.0 L32.0 0.0 L32.0 2.0 L31.3 5.4 L30.7 6.8 L30.0 7.8 L29.3 8.6 L28.7 9.3 L28.0 9.9 L27.3 10.5 L26.7 10.9 L26.0 11.4 L25.3 11.7 L24.7 12.1 L24.0 12.4 L23.3 12.7 L22.7 12.9 L22.0 13.1 L21.3 13.3 L20.7 13.5 L20.0 13.6 L19.3 13.7 L18.7 13.8 L18.0 13.9 L17.3 14.0 L16.7 14.0 L16.0 14.0 L15.3 14.0 L14.7 14.0 L14.0 13.9 L13.3 13.8 L12.7 13.7 L12.0 13.6 L11.3 13.5 L10.7 13.3 L10.0 13.1 L9.3 12.9 L8.7 12.7 L8.0 12.4 L7.3 12.1 L6.7 11.7 L6.0 11.4 L5.3 10.9 L4.7 10.5 L4.0 9.9 L3.3 9.3 L2.7 8.6 L2.0 7.8 L1.3 6.8 L0.7 5.4 L0.0 2.0 Z'/%3E%3C/svg%3E"); /* 32 wide */
+  --edge-zigzag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14' preserveAspectRatio='none'%3E%3Cpath d='M0.0 0.0 L24.0 0.0 L24.0 2.0 L12.0 13.0 L0.0 2.0 Z'/%3E%3C/svg%3E"); /* 24 wide */
+  --edge-teeth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 14' preserveAspectRatio='none'%3E%3Cpath d='M0.0 0.0 L28.0 0.0 L28.0 2.0 L21.0 2.0 L21.0 12.0 L7.0 12.0 L7.0 2.0 L0.0 2.0 Z'/%3E%3C/svg%3E"); /* 28 wide */
+  --edge-bumps: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 14' preserveAspectRatio='none'%3E%3Cpath d='M0.0 0.0 L56.0 0.0 L56.0 2.0 L54.8 5.1 L53.7 6.2 L52.5 7.0 L51.3 7.5 L50.2 7.8 L49.0 8.0 L47.8 8.0 L46.7 7.9 L45.5 7.7 L44.3 7.3 L43.2 6.8 L42.0 6.0 L40.8 4.7 L39.7 4.0 L38.5 6.2 L37.3 7.5 L36.2 8.5 L35.0 9.3 L33.8 9.9 L32.7 10.5 L31.5 11.0 L30.3 11.4 L29.2 11.8 L28.0 12.1 L26.8 12.3 L25.7 12.5 L24.5 12.7 L23.3 12.8 L22.2 12.9 L21.0 13.0 L19.8 13.0 L18.7 13.0 L17.5 12.9 L16.3 12.8 L15.2 12.7 L14.0 12.5 L12.8 12.3 L11.7 12.0 L10.5 11.7 L9.3 11.3 L8.2 10.9 L7.0 10.4 L5.8 9.8 L4.7 9.1 L3.5 8.2 L2.3 7.2 L1.2 5.7 L0.0 2.0 Z'/%3E%3C/svg%3E"); /* 56 wide */
+  --edge-torn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 14' preserveAspectRatio='none'%3E%3Cpath d='M0.0 0.0 L160.0 0.0 L160.0 7.5 L155.0 6.2 L152.0 9.2 L149.0 9.7 L144.0 8.0 L142.0 3.9 L131.0 6.7 L129.0 5.9 L128.0 10.1 L122.0 11.8 L117.0 10.4 L111.0 8.0 L104.0 4.6 L103.0 9.7 L102.0 5.5 L97.0 12.5 L91.0 4.6 L79.0 12.2 L61.0 3.1 L55.0 10.4 L42.0 6.3 L34.0 8.5 L32.0 7.0 L16.0 5.9 L15.0 7.2 L14.0 10.8 L6.0 6.4 L0.0 7.5 Z'/%3E%3C/svg%3E"); /* 160 wide */
+  --seal-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M98.2 50.0 L97.7 51.2 L96.4 52.4 L94.5 53.5 L92.5 54.5 L90.7 55.4 L89.5 56.3 L89.2 57.3 L89.7 58.4 L90.9 59.8 L92.5 61.4 L94.0 63.0 L95.1 64.6 L95.4 66.1 L94.8 67.2 L93.4 68.0 L91.4 68.4 L89.1 68.7 L87.0 68.9 L85.4 69.2 L84.5 69.9 L84.3 71.0 L84.8 72.6 L85.7 74.5 L86.6 76.6 L87.3 78.6 L87.3 80.2 L86.6 81.3 L85.2 81.7 L83.3 81.6 L81.1 81.1 L79.0 80.5 L77.2 80.2 L75.9 80.3 L75.2 81.1 L75.0 82.6 L75.1 84.5 L75.3 86.8 L75.3 89.0 L74.9 90.7 L74.1 91.7 L72.8 92.0 L71.1 91.4 L69.2 90.3 L67.4 89.0 L65.7 87.9 L64.3 87.3 L63.3 87.6 L62.5 88.6 L62.0 90.4 L61.4 92.5 L60.7 94.6 L59.9 96.4 L58.8 97.3 L57.5 97.4 L56.1 96.6 L54.7 95.0 L53.4 93.2 L52.2 91.5 L51.1 90.2 L50.0 89.8 L48.9 90.2 L47.8 91.5 L46.6 93.2 L45.3 95.0 L43.9 96.6 L42.5 97.4 L41.2 97.3 L40.1 96.4 L39.3 94.6 L38.6 92.5 L38.0 90.4 L37.5 88.6 L36.7 87.6 L35.7 87.3 L34.3 87.9 L32.6 89.0 L30.8 90.3 L28.9 91.4 L27.2 92.0 L25.9 91.7 L25.1 90.7 L24.7 89.0 L24.7 86.8 L24.9 84.5 L25.0 82.6 L24.8 81.1 L24.1 80.3 L22.8 80.2 L21.0 80.5 L18.9 81.1 L16.7 81.6 L14.8 81.7 L13.4 81.3 L12.7 80.2 L12.7 78.6 L13.4 76.6 L14.3 74.5 L15.2 72.6 L15.7 71.0 L15.5 69.9 L14.6 69.2 L13.0 68.9 L10.9 68.7 L8.6 68.4 L6.6 68.0 L5.2 67.2 L4.6 66.1 L4.9 64.6 L6.0 63.0 L7.5 61.4 L9.1 59.8 L10.3 58.4 L10.8 57.3 L10.5 56.3 L9.3 55.4 L7.5 54.5 L5.5 53.5 L3.6 52.4 L2.3 51.2 L1.8 50.0 L2.3 48.8 L3.6 47.6 L5.5 46.5 L7.5 45.5 L9.3 44.6 L10.5 43.7 L10.8 42.7 L10.3 41.6 L9.1 40.2 L7.5 38.6 L6.0 37.0 L4.9 35.4 L4.6 33.9 L5.2 32.8 L6.6 32.0 L8.6 31.6 L10.9 31.3 L13.0 31.1 L14.6 30.8 L15.5 30.1 L15.7 29.0 L15.2 27.4 L14.3 25.5 L13.4 23.4 L12.7 21.4 L12.7 19.8 L13.4 18.7 L14.8 18.3 L16.7 18.4 L18.9 18.9 L21.0 19.5 L22.8 19.8 L24.1 19.7 L24.8 18.9 L25.0 17.4 L24.9 15.5 L24.7 13.2 L24.7 11.0 L25.1 9.3 L25.9 8.3 L27.2 8.0 L28.9 8.6 L30.8 9.7 L32.6 11.0 L34.3 12.1 L35.7 12.7 L36.7 12.4 L37.5 11.4 L38.0 9.6 L38.6 7.5 L39.3 5.4 L40.1 3.6 L41.2 2.7 L42.5 2.6 L43.9 3.4 L45.3 5.0 L46.6 6.8 L47.8 8.5 L48.9 9.8 L50.0 10.2 L51.1 9.8 L52.2 8.5 L53.4 6.8 L54.7 5.0 L56.1 3.4 L57.5 2.6 L58.8 2.7 L59.9 3.6 L60.7 5.4 L61.4 7.5 L62.0 9.6 L62.5 11.4 L63.3 12.4 L64.3 12.7 L65.7 12.1 L67.4 11.0 L69.2 9.7 L71.1 8.6 L72.8 8.0 L74.1 8.3 L74.9 9.3 L75.3 11.0 L75.3 13.2 L75.1 15.5 L75.0 17.4 L75.2 18.9 L75.9 19.7 L77.2 19.8 L79.0 19.5 L81.1 18.9 L83.3 18.4 L85.2 18.3 L86.6 18.7 L87.3 19.8 L87.3 21.4 L86.6 23.4 L85.7 25.5 L84.8 27.4 L84.3 29.0 L84.5 30.1 L85.4 30.8 L87.0 31.1 L89.1 31.3 L91.4 31.6 L93.4 32.0 L94.8 32.8 L95.4 33.9 L95.1 35.4 L94.0 37.0 L92.5 38.6 L90.9 40.2 L89.7 41.6 L89.2 42.7 L89.5 43.7 L90.7 44.6 L92.5 45.5 L94.5 46.5 L96.4 47.6 L97.7 48.8 Z'/%3E%3C/svg%3E");
+  --edge: var(--edge-wave); --edge-w: 96px;
+}
+/* each studio's edge under a flood, so the six differ in their trade's own shape */
+:root[data-studio="website"]  { --edge: var(--edge-scallop); --edge-w: 32px; }   /* an awning's scallops */
+:root[data-studio="job"]      { --edge: var(--edge-wave); --edge-w: 96px; }
+:root[data-studio="linkedin"] { --edge: var(--edge-zigzag); --edge-w: 24px; }    /* a ticket's zigzag */
+:root[data-studio="metabase"] { --edge: var(--edge-torn); --edge-w: 160px; }     /* torn paper */
+:root[data-studio="reverse"]  { --edge: var(--edge-teeth); --edge-w: 28px; }     /* a gear's teeth */
+:root[data-studio="cloud"]    { --edge: var(--edge-bumps); --edge-w: 56px; }     /* a cloud's bumps */
+
+/* a flood: the studio's colour as a band's whole ground (never a tint behind white cards), fine dots over it, deeper at
+   its top corner, its words white; .edged gives it the studio's edge into what follows (the page leaves room for it) */
+.flood { position: relative; isolation: isolate; color: var(--on-flood); background-color: var(--flood);
+  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / .15) 1.1px, transparent 1.7px),
+    radial-gradient(130% 120% at 0% 0%, var(--flood-deep), transparent 62%);
+  background-size: 18px 18px, auto; }
+/* the studio's edge under a band (positioned: a flood is): a flood's in its colour, a pale band's in its own (--edge-fill) */
+.edged::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 15px; z-index: 3; pointer-events: none;
+  background: var(--edge-fill, var(--flood)); -webkit-mask: var(--edge) 0 0 / var(--edge-w) 100% repeat-x; mask: var(--edge) 0 0 / var(--edge-w) 100% repeat-x; }
+.flood :focus-visible { outline-color: var(--on-flood); }
+.flood :is(h1, h2, h3) { color: var(--on-flood); }
+.flood :is(.page-head h1, .swoosh)::after, .flood h1.swoosh::after { background: var(--seal); }
+/* on a flood, buttons are white and the main one wears the seal's colour; fields are white */
+.flood .btn { border-color: transparent; background: #fff; color: var(--flood-deep); box-shadow: 0 1px 0 rgb(0 0 0 / .12), 0 6px 14px -8px rgb(0 0 0 / .5); }
+.flood .btn:hover:not(:disabled, [aria-disabled="true"]) { border-color: transparent; background: #fff; box-shadow: 0 2px 0 rgb(0 0 0 / .1), 0 12px 22px -10px rgb(0 0 0 / .55); }
+.flood .btn.primary { background: var(--seal); color: var(--on-seal); }
+.flood .btn.primary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--seal); }
+.flood .btn.ghost { background: rgb(255 255 255 / .12); color: var(--on-flood); box-shadow: none; }
+.flood .btn.ghost:hover:not(:disabled, [aria-disabled="true"]) { background: rgb(255 255 255 / .2); color: var(--on-flood); }
+.flood .chip.quiet { color: var(--on-flood); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .55); }
+.flood .input { border-color: transparent; background: #fff; color: #17201b; box-shadow: 0 1px 0 rgb(0 0 0 / .1); }
+.flood .input::placeholder { color: #4f5a54; }
+.flood .input:focus { border-color: var(--seal); box-shadow: 0 0 0 4px rgb(255 255 255 / .28); }
+.flood .input:focus-visible { outline-color: var(--seal); }
+.flood :is(.search-box .icon) { color: #4f5a54; }
+
+/* a page's top as a flood: its title large with a line under it, its figures on seals, its buttons, and its sticker
+   large at the side, hanging over the edge; the page puts it full width at its top */
+.flood-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px 36px; }
+.flood-words { display: grid; gap: 14px; align-content: center; min-width: 0; }
+.flood-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.flood-top h1 { font: 800 clamp(30px, 1.6vw + 18px, 48px)/1.04 var(--display); letter-spacing: -.034em; }
+.flood-top h1::after { width: 72px; height: 10px; margin-top: 6px; }
+.flood-lede { max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--on-flood-2); }
+.flood-figures { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+/* a page's top's sticker: wholly inside the band's own ground, clear of its edge (the band's padding is its room), and
+   above the edge's layer wherever the two could meet */
+.flood-art { position: relative; z-index: 4; align-self: end; display: grid; place-items: end center; pointer-events: none; }
+.flood-art .sticker { --size: clamp(118px, 6vw + 44px, 176px); }
+
+/* a sticker: one of the studio's drawings (art/), its white die-cut edge drawn in, a shadow under it, on a slant;
+   .floats bobs twice and rests, .pops comes in with a turn */
+.sticker { display: block; flex: none; width: var(--size, 96px); height: auto; max-width: none; user-select: none; -webkit-user-drag: none;
+  filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / .2)) drop-shadow(0 10px 14px rgb(0 0 0 / .18)); transform: rotate(var(--tilt, -5deg));
+  pointer-events: none; }   /* a drawing, never in the way of what is under or around it */
+.sticker.floats { animation: float 2.4s ease-in-out 2; }
+.sticker.pops { animation: sticker-pop .6s var(--spring) both; }
+/* a sticker's holder drifts up as its page scrolls it away, so the sticker can float too */
+@supports (animation-timeline: view()) {
+  .drifts { animation: drift linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
+}
+.flying { position: fixed; z-index: 90; pointer-events: none; --size: 78px; }
+
+/* a seal: a figure on a scalloped round in the seal's warm colour, dark words on it, set on a slant */
+.seal { --size: 88px; position: relative; isolation: isolate; flex: none; display: inline-grid; place-items: center; align-content: center;
+  gap: 1px; width: var(--size); height: var(--size); padding: 12px; color: var(--on-seal); text-align: center;
+  transform: rotate(var(--turn, -6deg)); filter: drop-shadow(0 6px 10px rgb(0 0 0 / .22)); transition: transform .45s var(--spring); }
+.seal::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--seal);
+  -webkit-mask: var(--seal-shape) center / 100% 100% no-repeat; mask: var(--seal-shape) center / 100% 100% no-repeat; }
+.seal::after { content: ""; position: absolute; inset: 11%; z-index: -1; border: 1.5px dashed rgb(43 32 0 / .35); border-radius: 50%; }
+.seal b { font: 800 calc(var(--size) * .31)/1 var(--display); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.seal small { max-width: 11ch; font: 750 10.5px/1.12 var(--font); letter-spacing: .03em; text-transform: uppercase; }
+.seal:hover { transform: rotate(0deg) scale(1.05); }
+
+/* a rubber stamp: a state set down in its ink (--ink, a tone), ruled twice, on a slant; .lands sets it down with a thud */
+.stamp { --ink: var(--accent); position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 4px;
+  border: 2.5px solid var(--ink); border-radius: 7px; color: var(--ink); font: 800 12.5px/1.1 var(--display); letter-spacing: .09em;
+  text-transform: uppercase; white-space: nowrap; transform: rotate(var(--turn, -7deg)); }
+.stamp::after { content: ""; position: absolute; inset: 2px; border: 1px solid var(--ink); border-radius: 4px; opacity: .5; pointer-events: none; }
+.stamp.lands { animation: stamp-land .62s cubic-bezier(.2, 1.4, .4, 1) both; }
+
+/* a note in a quick hand (the accent voice, once a screen at most), its arrow drawing itself in (brand.js draw) */
+.hand { display: inline-flex; align-items: flex-end; gap: 6px; font: 700 26px/1 var(--hand); transform: rotate(-3deg); }
+.hand svg, svg.drawn { flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.hand svg { width: 48px; height: 30px; }
+:is(.hand svg, svg.drawn) path { stroke-dasharray: 1 1; }
+
+/* a page changing as one (brand.js turn): the area that changes (.view-turn) rises in, and where you are in the menu pops,
+   its mark turning as it comes */
+.nav-item:is([aria-current="true"], [aria-current="page"]) .nav-mark { animation: pop .5s var(--spring); }
+
+/* ───────────── motion: transform and opacity only, each with a meaning; all of it off under reduced motion ───────────── */
+/* a decorative loop (a sticker's float, a bob, a twinkle) stops within 5 s and rests (WCAG 2.2.2: nothing moves on and on
+   beside the words); motion the reader drives (a scroll) runs while they scroll, and a status (.pulse) as long as its work */
+/* a gauge's fill, 0 to 1: brand.js runs it from empty when the gauge is first shown; at rest it is full */
+@property --fill { syntax: "<number>"; inherits: false; initial-value: 1; }
+@keyframes pulse { 50% { opacity: .35; transform: scale(.8); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+@keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes pop { 40% { transform: scale(1.18) rotate(-8deg); } }
+@keyframes bob { 50% { transform: rotate(-3deg) translateY(-7px); } }
+@keyframes float { 50% { transform: rotate(calc(var(--tilt, -5deg) + 4deg)) translateY(-6px); } }
+@keyframes sticker-pop { from { opacity: 0; transform: rotate(calc(var(--tilt, -5deg) - 16deg)) scale(.4); } }
+@keyframes drift { to { transform: translateY(-64px) rotate(9deg); } }
+@keyframes stamp-land { 0% { opacity: 0; transform: rotate(var(--turn, -7deg)) scale(2.6); } 55% { opacity: 1; transform: rotate(var(--turn, -7deg)) scale(.9); }
+  100% { opacity: 1; transform: rotate(var(--turn, -7deg)) scale(1); } }
+@keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(.6) rotate(45deg); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ───────────── a narrow window, for a studio that asks for it (<html data-narrow="pull">): under 1180 px the menu pulls out
+   over the page from the bar's Menu ───────────── */
+:root[data-narrow="pull"] .narrow-bar { display: none; }
+:root[data-narrow="pull"] .sidebar .side-close { display: none; }
+.side-scrim[hidden] { display: none; }
+@media (max-width: 1180px) {
+  :root[data-narrow="pull"] .toasts { left: 16px; max-width: calc(100vw - 32px); }
+  :root[data-narrow="pull"] .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; min-height: 0; }
+  :root[data-narrow="pull"] .narrow-bar { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 6px 12px; }
+  :root[data-narrow="pull"] .narrow-title { font: 750 16.5px var(--display); letter-spacing: -.015em; color: var(--on-menu); }
+  :root[data-narrow="pull"] .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 60; width: min(calc(var(--sidebar-w) + 32px), 88vw); height: 100%;
+    box-shadow: var(--shadow-3); transform: translateX(-104%); visibility: hidden; transition: transform .32s var(--ease), visibility 0s linear .32s; }
+  :root[data-narrow="pull"] .app.side-open .sidebar { transform: none; visibility: visible; transition: transform .32s var(--ease); }
+  :root[data-narrow="pull"] .side-scrim { position: fixed; inset: 0; z-index: 55; background: var(--scrim); backdrop-filter: blur(2px); animation: fade-in .2s ease both; }
+  :root[data-narrow="pull"] .sidebar .side-close { display: inline-flex; flex: none; margin-left: auto; }
+  :root[data-narrow="pull"] .main { height: auto; min-height: 0; }
+}
+@media (max-width: 1180px) {
+  .page-head h1 { font-size: 24px; }
+}
+@media (max-width: 760px) {
+  .fields { grid-template-columns: 1fr; }
+}

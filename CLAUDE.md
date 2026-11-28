@@ -220,9 +220,17 @@ secrets in its environment.
 The attachments module (`app/attachments.py`, `static/attach.js`, `static/attach.css`) is
 shared with the other studios: never edit it here, and keep every copy identical.
 
+The look is shared with them too: `static/brand.css` (the colours, plain hex, which the charts
+read), `static/brand.js` (its motion and stickers), `static/fonts/`, `docs/the-look.md` (the bar
+the page clears: read it before changing the page) and `dev/brand_tokens.py`. Never edit them
+here alone, and keep every copy identical. `static/app.css` holds this studio's own parts and
+layout, and `static/art/` its stickers, drawn in the studios' one style. `brand.js` is a module,
+so `app.js` brings it in by `import()` before its first drawing, as it does `attach.js`. No
+decorative motion runs on past five seconds.
+
 The page: `static/app.js` is the shell and hands its helpers (the `ui` object: dialogs,
 `announce`, `whileBusy`, `focusFirst`, `drawIfChanged`, `copyButton`, `go`, `ask`, `build`,
-`retitle`) to `settings.js`, `trash.js` (the Trash page), `versions.js` (the gear's Dashboard
+`retitle`, `art`) to `settings.js`, `trash.js` (the Trash page), `versions.js` (the gear's Dashboard
 settings: Name, Versions, Remove) and `progress.js` (Claude's steps, Try again and Carry on,
 the title marks), which load before it. `static/time.js` loads first: `window.studioTime`
 is the one way the page writes the studio's own times (`when` at the start of a line,
@@ -230,8 +238,8 @@ is the one way the page writes the studio's own times (`when` at the start of a 
 The server sends only the ISO `at`, and the data's own dates stay `fmtDate`'s, in
 Metabase's look. `palette.js` (Ctrl+K, the keys, the skip links) gets `ui` through
 `studioPalette.start(ui)` and reads what it offers from the page; `resize.js` (the Ask
-Claude panel's edge, `--assist-w`) starts itself. Styles: `app.css`, then `pages.css`, and
-`keys.css` (the palette, the keys and the panel's edge) last. Keep the focus where it is
+Claude panel's edge, `--assist-w`) starts itself. Styles: `brand.css`, then `app.css`,
+`pages.css`, and `keys.css` (the palette, the keys and the panel's edge) last. Keep the focus where it is
 on every redraw, name each dialog by its heading, and never use `disabled` on a busy
 button (`whileBusy`).
 `app/trash.py` and `app/history.py` hold the Trash and the Versions on the server.

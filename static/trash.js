@@ -24,11 +24,13 @@ window.studioTrash = (() => {
     return h("div", { class: "settings" },
       h("section", { class: "panel", "aria-labelledby": "trashTitle" },
         h("header", { class: "panel-head" }, h("span", { class: "panel-mark" }, icon("trash", 17)),
-          h("div", null, h("h2", { id: "trashTitle" }, "Trash"), h("p", null, "What you removed, newest first. Put one back, or delete it forever."))),
+          h("div", null, h("h2", { id: "trashTitle" }, "Trash"))),
         h("div", { class: "form" }, body)));
   }
 
   async function render(ui, box) {
+    // the page's own sentence, at its top (app.css .top-lede)
+    put(document.getElementById("topLede"), ui.h("p", null, "What you removed, newest first. Put one back, or delete it forever."));
     if (said && Date.now() - said.at > SAID_MS) said = null;
     if (!box.childElementCount) put(box, panel(ui, ui.h("p", { class: "live-soft" }, "Reading the Trash…")));
     let reply = null;
@@ -151,7 +153,7 @@ window.studioTrash = (() => {
       const reply = everything ? await ui.post("/api/trash/empty", { confirmed: true, keys: chosen.map((e) => e.key) })
         : await ui.post("/api/trash/delete", { keys: [chosen[0].key], confirmed: true });
       if (reply.error) {
-        ui.showDialog(h("h2", null, title), ui.liveList("Nothing was deleted", [reply.error], "stop"), ui.liveFooter(ui.closeButton("Close")));
+        ui.showDialog(ui.art("trash", "dialog-art"), h("h2", null, title), ui.liveList("Nothing was deleted", [reply.error], "stop"), ui.liveFooter(ui.closeButton("Close")));
         return render(ui, box);
       }
       ui.closeDialog();
@@ -162,7 +164,7 @@ window.studioTrash = (() => {
         ? `${everything ? `${done} ` : ""}${plural(failed, "entry", "entries")} could not be deleted just now: a file is open in another program. Close it and try again.`
         : done, failed ? "warn" : "ok");
     }));
-    ui.showDialog(h("h2", null, title),
+    ui.showDialog(ui.art("trash", "dialog-art"), h("h2", null, title),
       h("p", null, everything ? `Everything in it goes from this PC: ${joined(counted)}.` : goes(chosen[0])),
       everything ? h("ul", { class: "check-list trash-names" }, names.slice(0, 8).map((name) => h("li", null, name)),
         names.length > 8 ? h("li", null, `and ${names.length - 8} more`) : null) : null,

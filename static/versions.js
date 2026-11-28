@@ -23,7 +23,7 @@ window.studioDashboard = (() => {
     const title = h("h2", null, spec.name);
     const view = { ui, spec, box: versions, title, field: null };
     const naming = nameField(view);
-    ui.showDialog(title,
+    ui.showDialog(ui.art("versions", "dialog-art"), title,
       h("p", { class: "live-soft" }, `Dashboard settings${spec.database_name ? `, on ${spec.database_name}` : ""}: rename it, go back to an earlier version, or take it out of the studio.`),
       naming,
       h("section", { class: "versions-zone", "aria-labelledby": "versionsTitle" },

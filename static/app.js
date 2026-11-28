@@ -36,6 +36,9 @@
   const charts = new Map();
   let attach = null;     // static/attach.js, once it has loaded
   let attached = null;   // the composer's attacher
+  let brand = null;      // static/brand.js, the studios' shared motion and art, in before the first drawing (the start)
+  // one of the studio's stickers (static/art), or an empty place for one while brand.js is not in
+  const art = (name, cls = "") => (brand ? brand.art(name, cls) : h("span", { class: `sticker ${cls}`.trim() }));
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -777,7 +780,7 @@
     el.append(body);
     if (view === "sql") return void body.append(sqlView(card));
     if (failed) {
-      return void body.append(h("div", { class: "problem" }, h("strong", null, "The query failed"), h("pre", null, entry.error),
+      return void body.append(h("div", { class: "problem" }, art("sql", "state-art"), h("strong", null, "The query failed"), h("pre", null, entry.error),
         fixButton(card, `failed with this error:\n${firstLines(entry.error)}\nPlease fix its query.`)));
     }
     if (heavy) {
@@ -787,6 +790,7 @@
         h(
           "div",
           { class: "problem" },
+          art("sql", "state-art"),
           h("strong", null, "Not run: this query looks heavy"),
           h("span", null, `Estimated cost ${cost}, limit ${limit}.`),
           h(
@@ -802,10 +806,11 @@
     if (!result) {
       const idle = card.sql ? "No data yet." : `The file ${card.key}.sql is missing or not allowed.`;
       const text = entry.loading ? "Running the query…" : entry.queued ? "Waiting for its turn…" : idle;
-      return void body.append(h("div", { class: "placeholder" }, text));
+      const pic = entry.loading || entry.queued || !card.sql ? "sql" : card.display === "table" ? "table" : "chart";
+      return void body.append(h("div", { class: "placeholder" }, art(pic, "state-art"), text));
     }
     if (waiting) body.classList.add("dim");
-    if (!result.rows.length) return void body.append(h("div", { class: "placeholder" }, "No results."));
+    if (!result.rows.length) return void body.append(h("div", { class: "placeholder" }, art(card.display === "table" ? "table" : "chart", "state-art"), "No results."));
     if (view === "table" || card.display === "table") return void body.append(tableView(card, result));
     if (isScalar || card.display === "smartscalar") return void body.append(scalarView(card, result));
 
@@ -815,7 +820,7 @@
     const option = card.display === "pie" ? pieOption(card, result, box.clientWidth) : cartesianOption(card, result);
     if (!option) {
       box.remove();
-      return void body.append(h("div", { class: "placeholder" }, "This chart needs a number column."));
+      return void body.append(h("div", { class: "placeholder" }, art("chart", "state-art"), "This chart needs a number column."));
     }
     mount(key, box, option);
   }
@@ -978,6 +983,30 @@
     $("openLive").hidden = !spec.live || spec.metabase === "trashed" || spec.metabase === "gone";
     copyLive.hidden = $("openLive").hidden;
     renderActions();
+    liveMark(spec, status);
+  }
+
+  // The bar's sticker: the dashboard's, or the rocket once it is live in Metabase, with its LIVE stamp (its word drawn,
+  // data-stamp). Gone live before the user's eyes with no dialog open, the stamp is set down and the rocket flies off
+  // (Go live's own dialog has its moment: publish).
+  let liveWas = { slug: "", live: false };
+  function liveMark(spec, status) {
+    const live = status.kind === "ok";
+    const name = live ? "live" : "dashboard";
+    const box = $("topArt");
+    if (brand && box.dataset.art !== name) {
+      box.dataset.art = name;
+      const sticker = art(name, "floats");
+      box.replaceChildren(sticker);
+      brand.pop(sticker);
+    }
+    const stamp = $("topStamp");
+    stamp.hidden = !live;
+    if (brand && live && liveWas.slug === spec.slug && !liveWas.live && !$("liveDialog").open) {
+      brand.land(stamp);
+      brand.fly(box, "live");
+    }
+    liveWas = { slug: spec.slug, live };
   }
 
   // Copy the Metabase link: right after Open in Metabase, shown exactly when it is.
@@ -1401,6 +1430,14 @@
     select.title = kept ? "This draft was begun on this database." : "";
   }
 
+  // Ask Claude's head wears its sticker: the two bubbles beside a dashboard, the pencil on the New dashboard screen.
+  function assistArt(name) {
+    const box = $("assistMark");
+    if (!brand || box.dataset.art === name) return;
+    box.dataset.art = name;
+    box.replaceChildren(art(name));
+  }
+
   // The panel's heading: an h2 beside a dashboard, the page's h1 on the New dashboard screen.
   function setAssistHeading(text) {
     const tag = state.page === "new" ? "H1" : "H2";
@@ -1442,6 +1479,7 @@
     const draft = openDraft();
     const heading = fresh ? (draft ? draft.title : "New dashboard") : "Ask Claude";
     setAssistHeading(heading);
+    assistArt(fresh ? "new" : "chat");
     if (state.page === "new") setTitle(`${heading} · ${APP}`);
     $("newDash").setAttribute("aria-current", String(state.page === "new" && !state.draft));
     const clear = $("assistClear");
@@ -1817,16 +1855,19 @@
     }
   }
 
+  // Go live's dialog, all the way through, wears the rocket (app.css .dialog-art)
+  const rocket = () => art("live", "dialog-art");
+
   async function openGoLive() {
     const slug = state.slug;
     const button = $("goLive");
     if (!slug || isOff(button)) return;
     await whileBusy(button, async () => {
-      const token = showDialog(h("h2", null, "Go live"), h("p", { class: "live-soft" }, "Checking with Metabase…"), liveFooter(closeButton("Cancel")));
+      const token = showDialog(rocket(), h("h2", null, "Go live"), h("p", { class: "live-soft" }, "Checking with Metabase…"), liveFooter(closeButton("Cancel")));
       const reply = await post("/api/golive/plan", { slug });
       if (!ownsDialog(token)) return;   // cancelled, or another dialog in its place: this answer is not wanted now
       if (!reply.plan) {
-        return void showDialog(h("h2", null, "Go live"), liveList("Go live is not possible", [reply.error || "Unknown error."], "stop"), liveFooter(closeButton("Close")));
+        return void showDialog(rocket(), h("h2", null, "Go live"), liveList("Go live is not possible", [reply.error || "Unknown error."], "stop"), liveFooter(closeButton("Close")));
       }
       showPlan(slug, reply.plan, token);
     });
@@ -1846,6 +1887,7 @@
     go.addEventListener("click", () => publish(slug, plan.name, !!agree, go, token));
     if (agree) agree.addEventListener("change", () => { go.disabled = !agree.checked; });
     showDialog(
+      rocket(),
       h("h2", null, `Go live: ${plan.name}`),
       where
         ? h(
@@ -1883,7 +1925,7 @@
     if (!reply.published) {
       const error = reply.error || "Unknown error.";
       if (mine) {
-        showDialog(h("h2", null, `Go live: ${name}`), liveList("Go live did not finish", [error], "stop"),
+        showDialog(rocket(), h("h2", null, `Go live: ${name}`), liveList("Go live did not finish", [error], "stop"),
           h("p", { class: "live-soft" }, "Anything already created is remembered, so trying again continues and does not make a copy."),
           liveFooter(closeButton("Close")));
       } else {
@@ -1893,12 +1935,16 @@
     }
     const open = () => h("button", { class: "btn small", type: "button", onclick: () => openInMetabase(slug) }, icon("external", 14), "Open in Metabase");
     if (mine) {
+      // the moment: the rocket lifts off in the corner and the LIVE stamp is set down beside it (still under reduced motion)
+      const stamp = h("span", { class: "stamp", "data-stamp": "Live" });
       showDialog(
+        h("div", { class: "live-moment", "aria-hidden": "true" }, rocket(), stamp),
         h("h2", null, `${name} is live`),
         h("p", null, reply.published.mode === "update" ? "The dashboard in Metabase was updated." : `The dashboard was created in “${reply.published.target.collection}”.`),
         h("p", { class: "live-link" }, reply.published.url),
         liveFooter(closeButton("Close"), h("button", { class: "btn primary", type: "button", onclick: () => openInMetabase(slug) }, "Open in Metabase"))
       );
+      if (brand) brand.land(stamp);
     } else {
       flash(`${name} is live in Metabase.`, open());
     }
@@ -1952,6 +1998,7 @@
     const remove = h("button", { class: "btn danger", type: "button" }, "Remove");
     remove.addEventListener("click", () => removeDashboard(shown, remove, title));
     showDialog(
+      art("trash", "dialog-art"),
       title,
       h("p", null, "It leaves the studio and moves to the Trash, beside Settings, with its conversation. You can put it back from there."),
       stillLive ? h("p", { class: "live-soft" }, "It is live in Metabase and stays there. Remove it in Metabase yourself if it should go.") : null,
@@ -1961,7 +2008,7 @@
 
   async function removeDashboard(spec, button, title) {
     const reply = await whileBusy(button, () => post("/api/remove", { slug: spec.slug }));
-    if (reply.error) return void showDialog(title, liveList("It was not removed", [reply.error], "stop"), liveFooter(closeButton("Close")));
+    if (reply.error) return void showDialog(art("trash", "dialog-art"), title, liveList("It was not removed", [reply.error], "stop"), liveFooter(closeButton("Close")));
     closeDialog();
     held.delete(spec.slug);
     if (state.slug === spec.slug) {
@@ -2015,11 +2062,12 @@
       const picked = boxes.filter((box) => box.checked).map((box) => box.value);
       if (!picked.length) return void closeDialog();
       const reply = await whileBusy(show, () => setShown(card, picked, true));
-      if (reply.error) return void showDialog(title, liveList("Nothing was changed", [reply.error], "stop"), liveFooter(closeButton("Close")));
+      if (reply.error) return void showDialog(art("lock", "dialog-art"), title, liveList("Nothing was changed", [reply.error], "stop"), liveFooter(closeButton("Close")));
       closeDialog();
       if (elements.get(card.key)) focusTool(elements.get(card.key), "hide");
     });
     showDialog(
+      art("lock", "dialog-art"),
       title,
       h("p", null, `“${card.name}” has ${columns.length === 1 ? "a column that looks" : "columns that look"} like personal data. The values stay hidden unless you say otherwise.`),
       boxes.map((box) => h("label", { class: "check" }, box, box.value)),
@@ -2046,13 +2094,13 @@
     const clear = h("button", { class: "btn danger", type: "button" }, "Clear");
     clear.addEventListener("click", async () => {
       const reply = await whileBusy(clear, () => post("/api/clear", { key }));
-      if (reply.error) return void showDialog(title, liveList("It was not cleared", [reply.error], "stop"), liveFooter(closeButton("Close")));
+      if (reply.error) return void showDialog(art("chat", "dialog-art"), title, liveList("It was not cleared", [reply.error], "stop"), liveFooter(closeButton("Close")));
       closeDialog();
       await poll();
       focusBox();   // the button goes with the conversation
       announce(`The conversation about ${spec.name} moved to the Trash.`);
     });
-    showDialog(title,
+    showDialog(art("chat", "dialog-art"), title,
       h("p", null, `Its ${parts.join(" and ")} ${messages.length === 1 && !files ? "moves" : "move"} to the Trash. The dashboard is not changed.`),
       liveFooter(closeButton("Cancel"), clear));
   }
@@ -2064,7 +2112,7 @@
     const remove = h("button", { class: "btn danger", type: "button" }, "Remove");
     remove.addEventListener("click", async () => {
       const reply = await whileBusy(remove, () => post("/api/draft/remove", { key: draft.key }));
-      if (reply.error) return void showDialog(title, liveList("It was not removed", [reply.error], "stop"), liveFooter(closeButton("Close")));
+      if (reply.error) return void showDialog(art("trash", "dialog-art"), title, liveList("It was not removed", [reply.error], "stop"), liveFooter(closeButton("Close")));
       closeDialog();
       held.delete(`~${draft.key}`);
       await poll();
@@ -2072,6 +2120,7 @@
       announce(`The draft “${draft.title}” moved to the Trash.`);
     });
     showDialog(
+      art("trash", "dialog-art"),
       title,
       h("p", null, "It leaves the sidebar and moves to the Trash, beside Settings, with its conversation. You can put it back from there."),
       liveFooter(closeButton("Cancel"), remove)
@@ -2113,8 +2162,25 @@
       h("div", { class: "form" }, row));
   }
 
+  // The page shown: it changes as one, its area rising in (brand.js turn; at once under reduced motion)
   function showPage(page) {
+    return brand ? brand.turn(() => showPageNow(page)) : showPageNow(page);
+  }
+
+  // Settings', the set-up's and the Trash's top: the page's sticker, large over the torn edge
+  function topArt(name) {
+    const box = $("topArt");
+    if (!brand || box.dataset.art === name) return;
+    box.dataset.art = name;
+    const sticker = art(name, "floats");
+    box.replaceChildren(sticker);
+    brand.pop(sticker);
+  }
+
+  function showPageNow(page) {
     state.page = page;
+    if (page !== "trash") $("topLede").replaceChildren();
+    $("topStamp").hidden = true;
     const onSettings = page === "settings";
     const onTrash = page === "trash";
     const onNew = page === "new";
@@ -2141,6 +2207,7 @@
     if (!onSettings && !onTrash) return;
     $("top").hidden = false;
     $("title").textContent = onTrash ? "Trash" : state.setup && !state.setup.database ? "Set up" : "Settings";
+    topArt(onTrash ? "trash" : state.setup && !state.setup.database ? "database" : "settings");
     $("title").title = "";
     clearStatus();
     setTitle(`${$("title").textContent} · ${APP}`);
@@ -2173,7 +2240,7 @@
 
   // What the other parts of the page (static/settings.js, trash.js, versions.js, progress.js) are given to work with.
   const ui = {
-    h, icon,
+    h, icon, art,
     get: (path) => api(path),
     post,
     dialog: $("liveDialog"),
@@ -2196,10 +2263,10 @@
 
   // The fixed buttons get their icons here, so the markup stays plain.
   for (const [id, name, size] of [
-    ["newDash", "plus"], ["emptyNew", "plus"], ["refreshAll", "refresh"], ["openLive", "external"], ["goLive", "upload"],
-    ["showAssist", "sparkle"], ["assistMark", "sparkle", 18], ["emptyMark", "chart", 26], ["assistClear", "chat", 15],
+    ["emptyNew", "plus"], ["refreshAll", "refresh"], ["openLive", "external"], ["goLive", "upload"],
+    ["showAssist", "sparkle"], ["assistClear", "chat", 15],
     ["hideAssist", "panel", 15], ["sendBtn", "send", 15], ["stopBtn", "stop", 14], ["sideFoot", "lock", 14],
-    ["openSettings", "settings", 17], ["openTrash", "trash", 17], ["dashSettings", "gear", 17], ["emptyTrash", "trash", 15],
+    ["dashSettings", "gear", 17], ["emptyTrash", "trash", 15],
   ]) {
     $(id).prepend(icon(name, size));
   }
@@ -2286,7 +2353,17 @@
   }).catch(() => {
     $("attachBtn").hidden = true;
   });
-  renderActions();
-  poll();
-  window.studioPalette.start(ui);
+  // The studios' shared look (static/brand.js) is a module, as attach.js is: in by import(), then the stickers of the
+  // menu's buttons and links and of the empty page, and the first drawing.
+  import("/static/brand.js").then((module) => {
+    brand = module;
+  }).catch(() => {}).finally(() => {
+    for (const [id, name] of [["newDash", "new"], ["openSettings", "settings"], ["openTrash", "trash"]]) {
+      $(id).prepend(h("span", { class: "nav-mark", "aria-hidden": "true" }, art(name)));
+    }
+    $("emptyMark").replaceChildren(art("dashboard", "floats"));
+    renderActions();
+    poll();
+    window.studioPalette.start(ui);
+  });
 })();

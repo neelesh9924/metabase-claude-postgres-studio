@@ -3,39 +3,9 @@
 
 /* ───────────── tokens ───────────── */
 :root {
-  color-scheme: light;
-  --bg: #f4f5f8; --surface: #ffffff; --surface-2: #f1f3f7; --surface-3: #e5e8ee;
-  --line: #e4e7ed; --line-2: #cfd5de;
-  /* --text-3, the small grey words: 4.5:1 or more on every ground they sit on; --field-border, a field's edge: 3:1 or
-     more against the page, a panel and the field (WCAG 2.2 AA) */
-  --text: #141821; --text-2: #465061; --text-3: #5f6979; --field-border: #828b9c;
-  --accent: #3355e0; --accent-hover: #2746c6; --on-accent: #ffffff;
-  --accent-soft: #e9eeff; --accent-soft-2: #dbe3ff; --accent-ink: #2843bb;
-  --ok: #0f7446; --ok-soft: #e0f4e8; --warn: #8a5800; --warn-soft: #fcefd2; --warn-ink: #5f3d00;
-  --bad: #b92c1b; --bad-soft: #fde8e4; --scrim: rgba(16, 24, 40, .42);
-  --shadow-1: 0 1px 2px rgba(16, 24, 40, .06);
-  --shadow-2: 0 6px 22px rgba(16, 24, 40, .09);
-  --shadow-3: 0 22px 60px rgba(16, 24, 40, .24);
-  --radius: 12px; --radius-s: 8px;
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  /* the Metabase studio's own; every colour is the shared look's (brand.css, plain hex: the charts read them) */
   --sidebar-w: 244px; --assist-w: 388px; --topbar-h: 60px;
   --gap: 12px; --row: 45px;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0d0f13; --surface: #15181e; --surface-2: #1c2028; --surface-3: #272c37;
-  --line: #232831; --line-2: #343b48;
-  --text: #e9ecf2; --text-2: #b2b9c8; --text-3: #8891a2; --field-border: #6b7486;
-  --accent: #7f97ff; --accent-hover: #97abff; --on-accent: #0a0f24;
-  --accent-soft: #1a2345; --accent-soft-2: #232f5c; --accent-ink: #a8b7ff;
-  --ok: #56c690; --ok-soft: #11301f; --warn: #e7b655; --warn-soft: #33280e; --warn-ink: #f0cf8a;
-  --bad: #ff8573; --bad-soft: #3a1914; --scrim: rgba(0, 0, 0, .6);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
-  --shadow-2: 0 8px 26px rgba(0, 0, 0, .45);
-  --shadow-3: 0 24px 70px rgba(0, 0, 0, .65);
 }
 
 /* ───────────── base ───────────── */
@@ -60,34 +30,17 @@ p { margin: 0; }
 .app.no-assist { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
 .app.no-assist .assist { display: none; }
 
-.sidebar { background: var(--surface); border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh;
-  display: flex; flex-direction: column; padding: 14px 12px; min-width: 0; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 16px; font: 600 14.5px var(--display);
-  letter-spacing: -.01em; white-space: nowrap; }
-.brand-text { display: grid; line-height: 1.25; min-width: 0; }
-.brand-text small { font: 500 11.5px var(--font); letter-spacing: 0; color: var(--text-3); }
-.logo { flex: none; border-radius: 8px; }
-.side-label { padding: 20px 10px 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
-  color: var(--text-3); }
-.nav { flex: 1; min-height: 0; display: grid; gap: 2px; align-content: start; overflow: hidden auto; }
+.sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 16px 12px 14px; min-width: 0; }
 .nav.drafts { flex: none; max-height: 34vh; }
-.nav-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px;
-  border-radius: 8px; color: var(--text-2); cursor: pointer; transition: background .12s, color .12s; }
-.nav-item:hover { background: var(--surface-2); color: var(--text); }
-.nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* where the owner is: in colour, and with a bar at its edge (a colour alone does not tell it) */
-.nav-item[aria-current="true"] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 3px 0 0 var(--accent); }
-.nav-text { flex: 1; min-width: 0; display: grid; }
-.nav-text .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nav-text .sub { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nav-item[aria-current="true"] .sub { color: var(--accent-ink); }
-.nav:empty::after { content: "None yet"; padding: 6px 10px; font-size: 13px; color: var(--text-3); }
-.side-links { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.nav-text .sub { font-size: 12px; color: var(--on-menu-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-item[aria-current="true"] .sub { color: var(--on-menu); }
+.nav:empty::after { content: "None yet"; padding: 6px 10px; font-size: 13px; color: var(--on-menu-2); }
+.side-links { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--menu-line); }
 .side-links .nav-item { flex: 0 1 auto; gap: 7px; padding: 7px 8px; }
 .side-links .nav-item:first-child { flex: 1 1 auto; }
 .app.on-settings, .app.on-trash { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
 .app.on-settings .assist, .app.on-settings .top-actions, .app.on-trash .assist, .app.on-trash .top-actions { display: none; }
-.side-foot { display: flex; gap: 8px; margin: 12px 8px 4px; font-size: 12px; line-height: 1.45; color: var(--text-3); }
 .side-foot .icon { margin-top: 2px; }
 
 .dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
@@ -98,12 +51,11 @@ p { margin: 0; }
 .dot.busy { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
-.topbar { position: sticky; top: 0; z-index: 20; min-height: var(--topbar-h); padding: 12px 28px; display: flex;
-  align-items: center; gap: 12px 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: saturate(1.4) blur(12px); }
+.topbar { position: sticky; top: 0; z-index: 20; min-height: var(--topbar-h); padding: 12px 124px 12px 28px; display: flex;
+  align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 14px; }
 .titles { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 12px; }
 #status { display: inline-flex; align-items: center; gap: 6px; }
-.titles h1 { font-size: 20px; font-weight: 600; letter-spacing: -.018em; white-space: nowrap; overflow: hidden;
+.titles h1 { font-size: 22px; font-weight: 800; letter-spacing: -.025em; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
 .top-actions { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .content { min-width: 0; padding: 18px 28px 64px; }
@@ -238,8 +190,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .sql-view .sql { position: static; flex: 1; min-height: 0; padding-top: 6px; background: none; }
 
 .empty { display: grid; justify-items: center; gap: 6px; padding: 110px 16px; text-align: center; color: var(--text-2); }
-.empty-mark { width: 56px; height: 56px; margin-bottom: 10px; display: grid; place-items: center; border-radius: 16px;
-  background: var(--accent-soft); color: var(--accent-ink); }
+.empty-mark { margin-bottom: 4px; }
 .empty h1 { font-size: 18px; font-weight: 600; color: var(--text); }
 .empty p { max-width: 44ch; margin-bottom: 12px; }
 
@@ -248,8 +199,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   background: var(--surface); border-left: 1px solid var(--line); }
 .assist-head { display: flex; align-items: center; gap: 10px; min-height: var(--topbar-h); padding: 10px 12px 10px 16px;
   border-bottom: 1px solid var(--line); }
-.assist-mark { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px;
-  background: var(--accent-soft); color: var(--accent-ink); }
+.assist-mark { flex: none; display: grid; place-items: center; }
 .assist-heading { flex: 1; min-width: 0; }
 .assist-title { font: 600 15px var(--display); letter-spacing: -.01em; }
 .assist-context { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -330,7 +280,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .app.on-new .assist { display: flex !important; align-items: center; border-left: 0; background: var(--bg); }
 .app.on-new .assist > * { width: min(800px, 100%); }
 .app.on-new .assist-head { min-height: 0; padding: 32px 20px 10px; border-bottom: 0; align-items: flex-start; }
-.app.on-new .assist-mark { width: 42px; height: 42px; border-radius: 12px; }
 .app.on-new .assist-title { font-size: 22px; letter-spacing: -.018em; }
 .app.on-new .assist-context { margin-top: 2px; font-size: 14px; color: var(--text-2); white-space: normal; }
 .app.on-new #hideAssist { display: none; }
@@ -379,12 +328,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .fields { grid-template-columns: 1fr; } }
 
 /* ───────────── dialog ───────────── */
-.modal { width: min(520px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 16px; background: var(--surface); color: var(--text);
-  box-shadow: var(--shadow-3); }
-.modal:focus-visible { outline: none; }
-.modal::backdrop { background: var(--scrim); }
-.modal h2 { margin-bottom: 14px; font-size: 18px; font-weight: 600; }
-.modal p { margin-top: 12px; }
+/* the dialog itself is the studios' shared one (brand.css .modal: rising in over the blurred page, its heading large) */
 .live-soft { font-size: 13px; color: var(--text-3); }
 .live-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 18px; margin: 0; padding: 14px;
   border-radius: var(--radius); background: var(--surface-2); }
@@ -454,4 +398,128 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ───────────── the bar's pieces on the Metabase studio's page (brand.css, docs/the-look.md) ───────────── */
+/* the menu's own buttons and links wear their stickers */
+.nav-mark { display: inline-flex; flex: none; }
+.nav-mark .sticker { --size: 28px; --tilt: -5deg; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .35)); transition: transform .4s var(--spring); }
+:is(.nav-item, .btn):hover .nav-mark .sticker { transform: rotate(-12deg) scale(1.1); }
+/* the menu's New dashboard, where you are, on the menu's own light ground (the page's tint under the menu's dark words
+   read at 1.2:1 in dark) */
+.sidebar .btn.soft[aria-current="true"] { background: var(--menu-btn-hover); }
+/* the studio's long name over two lines rather than cut short */
+.brand { white-space: normal; }
+.brand-text > span { font-size: 17px; line-height: 1.1; }
+/* the menu's foot: Settings and the Trash with smaller stickers, both names whole beside the search and theme buttons */
+.side-links { gap: 2px; }
+.side-links .nav-item { gap: 5px; padding: 6px; }
+.side-links .nav-mark .sticker { --size: 20px; }
+.side-links .btn.square { --h: 26px; }
+
+/* the top bar, a flood with its torn edge: the dashboard's sticker (the rocket once it is live in Metabase) and its LIVE
+   stamp; on Settings, the set-up and the Trash, tall, the page's sticker large, the Trash's own sentence moved up to it */
+/* the sticker's place: inside the band, clear of its edge, above the edge's layer; the sticker keeps its width (a moment
+   flies from it before its picture has loaded) and its drawing fits the place whole */
+.top-art { position: absolute; z-index: 4; right: 22px; top: 8px; bottom: 12px; display: flex; align-items: center; pointer-events: none; }
+.top-art .sticker { --size: 76px; --tilt: 7deg; max-height: 100%; object-fit: contain; object-position: 100% 50%; }
+.top-stamp { position: absolute; z-index: 5; right: 16px; bottom: 10px; padding: 6px 11px 5px; font-size: 13.5px; background: var(--surface);
+  --ink: var(--ok); --turn: -9deg; box-shadow: 0 8px 18px -8px rgb(0 0 0 / .45); pointer-events: none; }
+.top-stamp::before { content: attr(data-stamp); }
+.top-lede { flex: 1 1 100%; max-height: 120px; overflow: hidden; }
+.top-lede:empty { display: none; }
+.top-lede p { max-width: 70ch; font-size: 15px; line-height: 1.5; color: var(--on-flood-2); }
+.topbar #status .chip { box-shadow: 0 0 0 2px rgb(255 255 255 / .85); }
+.app:is(.on-settings, .on-trash) .topbar { min-height: 184px; align-items: flex-start; align-content: flex-start; padding: 26px 200px 28px 28px; }
+.app:is(.on-settings, .on-trash) .titles h1 { font-size: clamp(30px, 1.5vw + 18px, 46px); letter-spacing: -.034em; }
+.app:is(.on-settings, .on-trash) .titles h1::after { content: ""; display: block; width: 72px; height: 10px; margin-top: 6px; background: var(--seal);
+  -webkit-mask: var(--swoosh) no-repeat 0 0 / 100% 100%; mask: var(--swoosh) no-repeat 0 0 / 100% 100%; animation: draw .8s var(--ease) .15s both; }
+.app:is(.on-settings, .on-trash) .top-art { top: 20px; bottom: 16px; right: 28px; align-items: flex-end; }
+.app:is(.on-settings, .on-trash) .top-art .sticker { --size: clamp(118px, 5vw + 50px, 164px); }
+/* ...which folds as the page scrolls under it, where it stays at the top (from 900 px): the sentence goes, the top grows
+   short and the sticker shrinks with it, filling its place */
+@supports (animation-timeline: scroll()) { @media (min-width: 900px) {
+  .app:is(.on-settings, .on-trash) .topbar { animation: top-fold linear both; animation-timeline: scroll(root block); animation-range: 0 140px; }
+  .app:is(.on-settings, .on-trash) .top-lede { animation: lede-fold linear both; animation-timeline: scroll(root block); animation-range: 0 90px; }
+} }
+@keyframes top-fold { to { min-height: 96px; padding-top: 16px; padding-bottom: 22px; } }
+@keyframes lede-fold { to { max-height: 0; opacity: 0; } }
+
+/* Settings, wide: its panels two across, its word of where things stand across the top; the Trash its page's width */
+@media (min-width: 1500px) {
+  #settingsPage > .settings { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  #settingsPage > .settings > .done { grid-column: 1 / -1; }
+}
+#trashPage .settings { max-width: none; }
+@media (min-width: 1500px) {
+  .trash-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .trash-list > .trash-row:nth-child(2) { border-top: 0; }
+}
+
+/* no dashboards yet: the whole page on the studio's colour, the dashboard's sticker large */
+.app.no-dashboards .content { padding: 0; }
+#empty.flood { min-height: 100vh; align-content: center; padding: 64px 24px; color: var(--on-flood-2); }
+#empty.flood h1 { font-size: clamp(30px, 1.5vw + 18px, 44px); font-weight: 800; letter-spacing: -.03em; color: var(--on-flood); }
+#empty.flood p { color: var(--on-flood-2); }
+#emptyMark .sticker { --size: 176px; }
+
+/* Ask Claude's head: its sticker, the two bubbles; on the New dashboard screen the pencil, large, on a tall flood across
+   the page with its torn edge, the conversation below it in a column for reading */
+.assist-mark .sticker { --size: 40px; --tilt: -6deg; }
+.app.on-new .assist { align-items: center; }
+/* the conversation a wider column on a wide window (the suggestions across it), its words kept to a reading width */
+.app.on-new .assist > :not(.assist-head) { width: min(1180px, 100%); }
+.app.on-new :is(.msg-text, .assist-empty p) { max-width: 78ch; }
+.app.on-new .assist > .assist-head { position: relative; isolation: isolate; align-self: stretch; width: auto; min-height: 184px; margin-bottom: 26px;
+  padding: 30px 28px 34px; align-items: center; color: var(--on-flood); background-color: var(--flood);
+  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / .15) 1.1px, transparent 1.7px); background-size: 18px 18px; }
+.app.on-new .assist > .assist-head::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: calc(100% - 1px); height: 15px;
+  background: var(--flood); -webkit-mask: var(--edge) 0 0 / var(--edge-w) 100% repeat-x; mask: var(--edge) 0 0 / var(--edge-w) 100% repeat-x; }
+.app.on-new .assist-heading { flex: 1 1 auto; }
+.app.on-new .assist-title { font: 800 clamp(30px, 1.5vw + 18px, 46px)/1.05 var(--display); letter-spacing: -.034em; color: var(--on-flood); }
+.app.on-new .assist-context { max-width: 62ch; margin-top: 10px; font-size: 15px; color: var(--on-flood-2); }
+.app.on-new .assist-mark { order: 3; align-self: flex-end; margin: 0 0 0 auto; position: relative; z-index: 1; }   /* in the head, clear of its edge */
+.app.on-new .assist-mark .sticker { --size: clamp(110px, 4vw + 60px, 150px); --tilt: 7deg; }
+.app.on-new #assistClear { color: var(--on-flood); }
+
+/* a card with nothing to draw yet says so with its sticker: a query running or refused, its code sheet; a table's or a
+   chart's own when there is nothing in it yet */
+.state-art { --size: 46px; --tilt: -6deg; margin-bottom: 2px; }
+
+/* a dialog about one thing wears that thing's sticker in its top corner: Go live's rocket, a dashboard's settings' clock,
+   the Trash's bin, personal data's padlock, a conversation's bubbles (the heading kept clear of it) */
+.modal > .dialog-art { position: absolute; top: 12px; right: 14px; --size: 64px; --tilt: 7deg; }
+.modal:has(> .dialog-art) > h2 { min-height: 48px; padding-right: 70px; }
+/* Go live's moment: the dashboard is live in Metabase, so its rocket lifts off in the corner and the LIVE stamp is set
+   down beside it */
+.live-moment { position: absolute; top: 8px; right: 10px; width: 134px; height: 94px; }
+.modal:has(> .live-moment) > h2 { min-height: 70px; padding-right: 132px; }
+.live-moment .dialog-art { position: absolute; top: 0; right: 0; --size: 88px; animation: lift-off 1.1s cubic-bezier(.2, 1.1, .3, 1) both; }
+.live-moment .stamp { position: absolute; left: 0; bottom: 4px; --ink: var(--ok); --turn: -10deg; background: var(--surface); }
+.live-moment .stamp::before { content: attr(data-stamp); }
+.live-moment .stamp.lands { animation-delay: .5s; }
+@keyframes lift-off { 0% { opacity: 0; transform: translateY(90px) rotate(-12deg) scale(.55); }
+  55% { opacity: 1; transform: translateY(-16px) rotate(4deg) scale(1.06); } 100% { transform: rotate(var(--tilt, -5deg)); } }
+
+/* a laptop and narrower: the bar's sticker clear of its buttons; Settings and the Trash in words in the menu's foot, as
+   their icons were; a phone's dashboard bar without its sticker and stamp (its chip says Live) */
+@media (max-width: 1180px) {
+  .topbar { padding-right: 112px; }
+  .app:is(.on-settings, .on-trash) .topbar { padding-left: 16px; }
+}
+@media (min-width: 900px) and (max-width: 1180px) { .side-links .nav-mark { display: none; } }
+/* one column: the bar scrolls with the page, still the place its sticker, stamp and edge are drawn from */
+@media (max-width: 899.98px) {
+  .topbar { position: relative; }
+  #empty.flood { min-height: 0; align-content: start; padding: 48px 20px 56px; }   /* under the menu, its button in sight */
+}
+@media (max-width: 760px) {
+  .app:not(.on-settings, .on-trash) .topbar { padding-right: 16px; }
+  .app:not(.on-settings, .on-trash) :is(.top-art, .top-stamp) { display: none; }
+  .app:is(.on-settings, .on-trash) .topbar { min-height: 0; padding-right: 116px; }
+  .app:is(.on-settings, .on-trash) .top-art { top: 14px; bottom: 14px; right: 16px; }
+  .app:is(.on-settings, .on-trash) .top-art .sticker { --size: 92px; }
+  .app.on-new .assist > .assist-head { min-height: 0; padding-right: 16px; }
+  .app.on-new .assist-mark .sticker { --size: 88px; }
+  #emptyMark .sticker { --size: 132px; }
 }
