@@ -217,11 +217,7 @@ class Handler(BaseHTTPRequestHandler):
                 # The page tells a changed card by this: the query as it runs for the filters picked.
                 card["sql_hash"] = db.sql_hash(runs, spec["database"], card["shown"])
                 spec["data"][card["key"]] = db.cache_get(runs, spec["database"], card["shown"])
-            spec["options"] = {}
-            for entry in spec["filters"]:
-                listing = specs.options_query(spec, entry["key"])
-                found = db.cache_get(listing, spec["database"]) if listing else None
-                spec["options"][entry["key"]] = [row[0] for row in found["rows"]] if found else None
+            spec["options"] = {entry["key"]: specs.choices(spec, entry["key"]) for entry in spec["filters"]}
             spec["limits"] = {"plan_cost": config.MAX_PLAN_COST, "rows": config.PREVIEW_ROW_LIMIT}
             spec["metabase"] = metabase.remembered(spec["slug"])
             return self._json(spec)

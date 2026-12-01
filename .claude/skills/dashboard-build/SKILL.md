@@ -31,7 +31,9 @@ No queries in this phase.
    is indexed. A card on a table of more than about 1 million rows needs a bounded
    filter on an indexed column.
 3. Choose the cards. Follow "Choosing a card" in CLAUDE.md. Four to eight cards is
-   usually enough: the numbers first, then the trends, then the detail.
+   usually enough: the numbers first, then the trends, then the detail. Filters, an
+   explorable table and a chart that filters the dashboard when clicked are all yours to
+   plan when the user asks: say in a card's `shows` which filters it follows and how.
 4. Leave out what the data does not support, and say so. Never guess what a column or a
    status value means; if a card depends on a guess, list it under the assumptions.
 5. Reply with the plan in the form the request gives. For every table say its size and
@@ -55,10 +57,20 @@ Build the approved plan and nothing beyond it.
 4. Write `dashboards/<slug>/dashboard.json` last, once the queries work, so the preview
    never shows a half-made dashboard. When the request gives a `"database"` line, put
    it in exactly as given. The exception is a dashboard with filters (see
-   "Filters" in CLAUDE.md): a query with `{{...}}` can only be tested once
-   `dashboard.json` names the filters and the card, so write that file first.
+   "Filters" in CLAUDE.md): a query with `{{...}}`, and an explorable table, can only be
+   tested as the preview runs them once `dashboard.json` names the filters and the card,
+   so write that file first.
 5. Run `check_dashboard` and fix every problem it lists.
 6. Say in two or three sentences what was built, and what was left out and why.
+
+## What the studio can do
+
+Filters on any column: a table's own (a field filter), or a value the query compares
+with, so a column worked out in the query, a true/false column, one day or a number
+works too. Explorable tables, published as a Metabase model with a query-builder question
+on it, so their column titles filter, sort and summarize in Metabase. Charts that set a
+dashboard filter when clicked. CLAUDE.md says how to write each. Never tell the user one
+of these cannot be done; the production rules hold for all of them.
 
 ## Layout
 

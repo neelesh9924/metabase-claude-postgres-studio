@@ -83,6 +83,14 @@ class StudioCase(unittest.TestCase):
             self.ran_on.append(database)
             return canned_result(sql)
 
+        # An explorable table's column types, as the database would describe them; each ask is recorded.
+        self.column_kinds = {}
+        self.described = []
+
+        def columns(sql, database=None, source="cli"):
+            self.described.append((source, sql.strip()))
+            return dict(self.column_kinds)
+
         patches = [
             mock.patch.object(config, "ROOT", self.tmp),
             mock.patch.object(config, "DASHBOARDS_DIR", self.tmp / "dashboards"),
@@ -96,6 +104,8 @@ class StudioCase(unittest.TestCase):
             mock.patch.object(config, "PORT", port),
             mock.patch.object(config, "STUDIO_MODEL", ""),
             mock.patch.object(db, "run", run),
+            mock.patch.object(db, "columns", columns),
+            mock.patch.object(db, "columns_known", lambda sql, database=None: bool(self.described)),
             mock.patch.dict(os.environ, {"FAKE_ROOT": str(self.tmp), "FAKE_MODE": "echo"}),
         ]
         for patch in patches:

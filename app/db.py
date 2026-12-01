@@ -261,6 +261,51 @@ def run(sql, limit=None, allow_heavy=False, source="cli", database=None, reveal=
     }
 
 
+_KINDS = {1082: "date", 1114: "timestamp", 1184: "timestamptz", 16: "bool"}
+
+
+def _columns_file(sql, database):
+    return config.CACHE_DIR / "columns" / f"{sql_hash(sql, database)}.json"
+
+
+def columns_known(sql, database=None):
+    try:
+        return _columns_file(guard.check(sql), database).is_file()
+    except guard.Rejected:
+        return False
+
+
+def columns(sql, database=None, source="cli"):
+    """{name: kind} of a query's columns, without reading a row: kind is date, timestamp, timestamptz, bool, number or
+    text. The query runs under LIMIT 0, which ends it before it reads anything. Kept beside the results, so a query is
+    asked once. Raises guard.Rejected or QueryError."""
+    global _last_used
+    clean = guard.check(sql)
+    path = _columns_file(clean, database)
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    entry = _settings(database)
+    where = source if entry["id"] == config.MAIN else f"{source} on {entry['id']}"
+    with _lock:
+        try:
+            with _connection(entry).cursor() as cur:
+                cur.execute(f"SELECT * FROM (\n{clean}\n) AS _q LIMIT 0")
+                found = {d.name: _KINDS.get(d.type_code) or _column_type(d.type_code) for d in cur.description}
+        except psycopg2.Error as exc:
+            message = _message(exc)
+            _log(where, "failed: " + message.splitlines()[0][:80], clean)
+            raise QueryError(message) from None
+        finally:
+            _end_transaction(entry["id"])
+            _last_used = time.time()
+    _log(where, "ok, columns only", clean, rows=0)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(found), encoding="utf-8")
+    return found
+
+
 def fetch_catalog(statements, database=None):
     """Run fixed catalog queries for the table list. Not for user SQL."""
     global _last_used

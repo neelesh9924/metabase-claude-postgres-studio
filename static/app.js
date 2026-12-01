@@ -22,7 +22,8 @@
 
   const $ = (id) => document.getElementById(id);
   const state = {
-    slug: null, spec: null, cards: {}, view: {}, gen: 0, chain: Promise.resolve(), offline: false,
+    // tables: an explorable table's sort, filters and open column menu, by card
+    slug: null, spec: null, cards: {}, view: {}, tables: {}, gen: 0, chain: Promise.resolve(), offline: false,
     page: "dashboards", setup: null, databases: [], newDb: null, picked: {}, listsAsked: new Set(),
     // A new dashboard's conversation is a draft. draft is the open one's key; null on the New dashboard screen means not begun.
     // listed is the open draft once the server's list has had it.
@@ -251,6 +252,7 @@
     const xi = columnIndex(result, dims[0]);
     let xs;
     let series;
+    const splits = [];   // each series' own value of the second dimension, for a click
     if (dims.length > 1) {
       const bi = columnIndex(result, dims[1]);
       const mi = columnIndex(result, metrics[0]);
@@ -261,7 +263,10 @@
         const x = row[xi];
         const group = row[bi] === null ? "(empty)" : String(row[bi]);
         if (!xs.includes(x)) xs.push(x);
-        if (!groups.includes(group)) groups.push(group);
+        if (!groups.includes(group)) {
+          groups.push(group);
+          splits.push(row[bi]);
+        }
         lookup.set(JSON.stringify([x, group]), row[mi]);
       }
       series = groups.map((group) => ({
@@ -357,7 +362,7 @@
       nameTextStyle: { color: INK_SOFT, fontSize: 12, fontWeight: 700 },
     };
     const many = built.length > 1;
-    return {
+    return withPicks({
       animation: false,
       ...spoken(card),
       textStyle: { fontFamily: FONT },
@@ -379,7 +384,12 @@
       xAxis: horizontal ? valueAxis : categoryAxis,
       yAxis: horizontal ? categoryAxis : valueAxis,
       series: built,
-    };
+    }, { x: { column: dims[0], values: xs }, series: dims.length > 1 ? { column: dims[1], values: splits } : null });
+  }
+
+  // What a click on a chart can set a filter to: the raw values under its points, by column. Kept off ECharts' sight.
+  function withPicks(option, picks) {
+    return Object.defineProperty(option, "picks", { value: picks });
   }
 
   function pieOption(card, result, width) {
@@ -392,6 +402,7 @@
     if (mi < 0) return null;
     const settings = columnSettings(card, result.columns[mi].name);
     const names = axisLabels(result.rows.map((r) => r[di]), result.columns[di]);
+    const raw = new Map(result.rows.map((r, i) => [names[i], r[di]]));
     const items = result.rows.map((r, i) => ({ name: names[i], value: Number(r[mi]) || 0 })).filter((d) => d.value > 0);
     const total = items.reduce((sum, d) => sum + d.value, 0);
     if (!total) return null;
@@ -405,7 +416,8 @@
     const share = new Map(slices.map((d) => [d.name, d.value / total]));
     const wide = width >= 340;
     const centre = wide ? "32%" : "50%";
-    return {
+    const values = slices.map((d) => (d.itemStyle ? null : raw.get(d.name)));   // "Other" sets nothing
+    return withPicks({
       animation: false,
       aria: spoken(card).aria,
       color: SERIES,
@@ -444,7 +456,7 @@
           itemStyle: { borderColor: SURFACE, borderWidth: 2 },
         },
       ],
-    };
+    }, { slice: { column: result.columns[di].name, values } });
   }
 
   function scalarView(card, result) {
@@ -478,16 +490,151 @@
   }
 
   function tableView(card, result) {
-    const head = h("tr", null, result.columns.map((c) => h("th", { class: c.type === "number" ? "num" : "" }, c.name)));
-    const body = result.rows.slice(0, TABLE_ROWS).map((row) =>
+    const view = card.explore ? tableState(card.key) : null;
+    const rows = view ? arranged(result, view) : result.rows;
+    const head = h("tr", null, result.columns.map((c, i) => {
+      if (!view) return h("th", { class: c.type === "number" ? "num" : "" }, c.name);
+      const sorted = view.sort && view.sort.i === i ? view.sort.dir : null;
+      const filtered = !!view.where[i];
+      return h("th", { class: c.type === "number" ? "num" : "", "aria-sort": sorted ? (sorted === "asc" ? "ascending" : "descending") : null },
+        h("button", { class: `col-title${filtered ? " on" : ""}`, type: "button", "data-tool": `col:${i}`, "aria-haspopup": "dialog",
+          "aria-expanded": String(view.open === i), title: `Sort or filter by ${c.name}`, onclick: () => openColumn(card.key, i) },
+          c.name, sorted ? h("span", { "aria-hidden": "true" }, sorted === "asc" ? " \u25b2" : " \u25bc") : null,
+          filtered ? h("span", { class: "sr-only" }, " (filtered)") : null));
+    }));
+    const body = rows.slice(0, TABLE_ROWS).map((row) =>
       h("tr", null, row.map((v, i) => h("td", { class: result.columns[i].type === "number" ? "num" : "" }, fmtCell(v, result.columns[i], card))))
     );
     const wrap = h("div", { class: "table-wrap" }, h("table", null, h("thead", null, head), h("tbody", null, body)));
-    if (result.rows.length > TABLE_ROWS || result.truncated) {
+    if (view && Object.keys(view.where).length) {
+      wrap.append(h("div", { class: "table-note" }, `${plural(rows.length, "row", "rows")} of the ${result.rows.length.toLocaleString("en-US")} loaded match. `,
+        h("button", { class: "link", type: "button", "data-tool": "unfilter", onclick: () => unfilter(card.key) }, "Show all")));
+    } else if (result.rows.length > TABLE_ROWS || result.truncated) {
       const total = `${result.row_count.toLocaleString("en-US")}${result.truncated ? "+" : ""}`;
       wrap.append(h("div", { class: "table-note" }, `Showing the first ${Math.min(TABLE_ROWS, result.rows.length)} of ${total} rows.`));
     }
     return wrap;
+  }
+
+  // ---------- an explorable table's column titles ----------
+  // In Metabase its column titles filter, sort and summarize; here they sort and filter the rows the card has loaded.
+
+  function tableState(key) {
+    if (!state.tables[key]) state.tables[key] = { sort: null, where: {}, open: null };
+    return state.tables[key];
+  }
+
+  function order(a, b) {
+    if (a === b) return 0;
+    if (a === null || a === undefined) return 1;   // empty last, either way
+    if (b === null || b === undefined) return -1;
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    return String(a).localeCompare(String(b), "en", { numeric: true });
+  }
+
+  function matches(value, rule) {
+    if (rule.text) return String(value ?? "").toLowerCase().includes(rule.text.toLowerCase());
+    if (rule.is) return String(value) === rule.is;
+    const day = value === null || value === undefined ? "" : String(value).slice(0, 10);
+    if (rule.from && !(day && day >= rule.from)) return false;
+    if (rule.to && !(day && day <= rule.to)) return false;
+    if (rule.min !== undefined && !(typeof value === "number" && value >= rule.min)) return false;
+    if (rule.max !== undefined && !(typeof value === "number" && value <= rule.max)) return false;
+    return true;
+  }
+
+  function arranged(result, view) {
+    const rules = Object.entries(view.where).filter(([i]) => result.columns[i]);
+    let rows = result.rows.filter((row) => rules.every(([i, rule]) => matches(row[i], rule)));
+    if (view.sort && result.columns[view.sort.i]) {
+      const { i, dir } = view.sort;
+      rows = [...rows].sort((a, b) => order(a[i], b[i]) * (dir === "desc" ? -1 : 1));
+    }
+    return rows;
+  }
+
+  function openColumn(key, i) {
+    const view = tableState(key);
+    view.open = view.open === i ? null : i;
+    renderCard(key);
+    const el = elements.get(key);
+    focusFirst(el && el.querySelector(view.open === null ? `[data-tool="col:${i}"]` : ".col-menu button"));
+  }
+
+  function closeColumn(key) {
+    const view = tableState(key);
+    const i = view.open;
+    view.open = null;
+    renderCard(key);
+    const el = elements.get(key);
+    focusFirst(el && el.querySelector(`[data-tool="col:${i}"]`));
+  }
+
+  function unfilter(key) {
+    Object.assign(tableState(key), { where: {}, open: null });
+    renderCard(key);
+    announce("Every loaded row is shown.");
+  }
+
+  // The open column's menu: sort, and one filter fitted to the column's values.
+  function columnMenu(card, result, body) {
+    const view = tableState(card.key);
+    const i = view.open;
+    const column = i === null ? null : result.columns[i];
+    if (!column) return;
+    const rule = view.where[i] || {};
+    const apply = (patch) => {
+      const next = { ...rule, ...patch };
+      for (const [name, value] of Object.entries(next)) if (value === "" || value === undefined || Number.isNaN(value)) delete next[name];
+      if (Object.keys(next).length) view.where[i] = next;
+      else delete view.where[i];
+      renderCard(card.key);
+      announce(`${plural(arranged(result, view).length, "row", "rows")} match.`);
+    };
+    const sortBy = (dir, label) => h("button", { class: "btn small", type: "button", "data-tool": `menu:${dir}`,
+      "aria-pressed": String(!!view.sort && view.sort.i === i && view.sort.dir === dir),
+      onclick: () => { view.sort = { i, dir }; renderCard(card.key); } }, label);
+    const field = (label, name, attrs, read) => {
+      const input = h("input", { class: "input", "data-tool": `menu:${name}`, value: rule[name] ?? "", ...attrs });
+      input.addEventListener("change", () => apply({ [name]: read(input.value) }));
+      return h("label", { class: "col-field" }, h("span", null, label), input);
+    };
+    let fields;
+    if (column.type === "number") {
+      const number = (text) => (text.trim() === "" ? undefined : Number(text));
+      fields = [field("At least", "min", { inputmode: "decimal" }, number), field("At most", "max", { inputmode: "decimal" }, number)];
+    } else if (column.type === "date" || column.type === "datetime") {
+      fields = [field("From", "from", { type: "date" }, (v) => v), field("To", "to", { type: "date" }, (v) => v)];
+    } else if (column.type === "bool") {
+      const select = h("select", { class: "input", "data-tool": "menu:is" },
+        [["", "Any"], ["true", "Yes"], ["false", "No"]].map(([v, label]) => h("option", { value: v, selected: (rule.is || "") === v }, label)));
+      select.addEventListener("change", () => apply({ is: select.value }));
+      fields = [h("label", { class: "col-field" }, h("span", null, "Is"), select)];
+    } else {
+      fields = [field("Contains", "text", { type: "search" }, (v) => v.trim())];
+    }
+    const menu = h("div", { class: "col-menu", role: "dialog", "aria-label": `${column.name}: sort and filter the loaded rows` },
+      h("div", { class: "col-menu-row" }, sortBy("asc", "Sort ascending"), sortBy("desc", "Sort descending")),
+      fields,
+      h("div", { class: "col-menu-row" },
+        h("button", { class: "btn small ghost", type: "button", "data-tool": "menu:clear",
+          onclick: () => {
+            if (view.sort && view.sort.i === i) view.sort = null;
+            apply({ text: "", is: "", from: "", to: "", min: undefined, max: undefined });
+          } },
+          "Clear"),
+        h("button", { class: "btn small", type: "button", "data-tool": "menu:close", onclick: () => closeColumn(card.key) }, "Done")));
+    menu.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      closeColumn(card.key);
+    });
+    body.append(menu);
+    const title = body.querySelector(`[data-tool="col:${i}"]`);
+    if (title) {
+      const left = title.getBoundingClientRect().left - body.getBoundingClientRect().left;
+      menu.style.left = `${Math.max(0, Math.min(left, body.clientWidth - menu.offsetWidth - 4))}px`;
+    }
   }
 
   // ---------- helpers every part of the page shares (as in the owner's other studios) ----------
@@ -760,6 +907,14 @@
           "header",
           { class: "card-head" },
           h("h2", { class: "card-title", title: card.name }, card.name),
+          card.explore
+            ? h("span", { class: "card-hint", title: "Published as a model with a question on it: in Metabase its column titles filter, "
+                + "sort and summarize, and Explore opens it. Here its titles sort and filter the rows loaded." }, "Explorable")
+            : null,
+          Object.keys(card.crossfilter || {}).length
+            ? h("span", { class: "card-hint", title: "Click a point to set the dashboard's filter to its value; click it again to clear it." },
+              "Click to filter")
+            : null,
           result ? h("span", { class: "card-meta" }, `${runWords(result)} · as of `, studioTime.tag(result.ran_at, "inline")) : null
         )
       );
@@ -811,11 +966,17 @@
     }
     if (waiting) body.classList.add("dim");
     if (!result.rows.length) return void body.append(h("div", { class: "placeholder" }, art(card.display === "table" ? "table" : "chart", "state-art"), "No results."));
-    if (view === "table" || card.display === "table") return void body.append(tableView(card, result));
+    if (view === "table" || card.display === "table") {
+      body.append(tableView(card, result));
+      if (card.explore && view !== "table") columnMenu(card, result, body);
+      return;
+    }
     if (isScalar || card.display === "smartscalar") return void body.append(scalarView(card, result));
 
     // A picture to a screen reader, named by its card: ECharts puts its own description of the chart and its data here.
-    const box = h("div", { class: "chart", role: "img", "aria-label": card.name });
+    const clicks = Object.values(card.crossfilter || {});
+    const box = h("div", { class: "chart", role: "img",
+      "aria-label": clicks.length ? `${card.name}. A click on it filters the dashboard by ${clicks.join(" and ")}.` : card.name });
     body.append(box);
     const option = card.display === "pie" ? pieOption(card, result, box.clientWidth) : cartesianOption(card, result);
     if (!option) {
@@ -823,6 +984,26 @@
       return void body.append(h("div", { class: "placeholder" }, art("chart", "state-art"), "This chart needs a number column."));
     }
     mount(key, box, option);
+    if (clicks.length) crossfilter(card, charts.get(key), option.picks);
+  }
+
+  // A chart whose clicks set dashboard filters, as Metabase's crossfilter does: the clicked point's value of the column
+  // named. Clicking the value a filter already has clears it.
+  function crossfilter(card, chart, picks) {
+    chart.on("click", (point) => {
+      const now = state.picked[state.slug] || {};
+      const changes = {};
+      for (const [key, column] of Object.entries(card.crossfilter)) {
+        const source = [picks.x, picks.series, picks.slice].find((s) => s && s.column === column);
+        const raw = source ? source.values[source === picks.series ? point.seriesIndex : point.dataIndex] : null;
+        const def = (state.spec.filters || []).find((d) => d.key === key);
+        if (raw === null || raw === undefined || !def) continue;
+        const value = def.type === "date" || def.type === "day" ? String(raw).slice(0, 10) : String(raw);
+        changes[key] = String(now[key] ?? "") === value ? "" : value;
+        announce(changes[key] ? `${def.name}: ${value}.` : `${def.name}: cleared.`);
+      }
+      if (Object.keys(changes).length) pickMany(changes);
+    });
   }
 
   // The first lines of a query's error, for a request to Claude: at most three, each cut at 300 characters.
@@ -1061,9 +1242,29 @@
 
   // A changed filter reloads the dashboard for the new values; only the cards that use it run again.
   function pick(key, value) {
+    pickMany({ [key]: value });
+  }
+
+  function pickMany(changes) {
     const slug = state.slug;
-    state.picked[slug] = { ...state.picked[slug], [key]: value };
+    state.picked[slug] = { ...state.picked[slug], ...changes };
     loadDashboard(slug).catch(() => {});
+  }
+
+  // One day, as Metabase's single-date filter takes it.
+  function dayControl(def, value) {
+    const input = h("input", { class: "input", type: "date", value: value || "", "aria-label": def.name, "data-key": def.key });
+    input.addEventListener("change", () => pick(def.key, input.value));
+    return [input];
+  }
+
+  // True or false, as Metabase's yes/no filter offers it.
+  function yesNoControl(def, value) {
+    const current = value === null || value === undefined ? "" : String(value);
+    const select = h("select", { class: "input", "aria-label": def.name, "data-key": def.key },
+      [["", "All"], ["true", "Yes"], ["false", "No"]].map(([v, label]) => h("option", { value: v, selected: v === current }, label)));
+    select.addEventListener("change", () => pick(def.key, select.value));
+    return [select];
   }
 
   function dateControl(def, value) {
@@ -1116,6 +1317,8 @@
     });
   }
 
+  const CONTROLS = { date: dateControl, day: dayControl, boolean: yesNoControl };
+
   // Drawn again only when a filter, its value or its list changed; then the focus goes back to the same control.
   function renderFilters() {
     const defs = state.spec.filters || [];
@@ -1127,7 +1330,7 @@
       const on = focusedKey(box);
       box.replaceChildren(...defs.map((def) =>
         h("div", { class: "filter" }, h("span", { class: "filter-name" }, def.name),
-          h("div", { class: "filter-controls" }, def.type === "date" ? dateControl(def, values[def.key]) : choiceControl(def, values[def.key])))));
+          h("div", { class: "filter-controls" }, (CONTROLS[def.type] || choiceControl)(def, values[def.key])))));
       if (on) focusFirst(keyed(box, on));
     });
     for (const def of defs) if (def.values && !options[def.key]) loadList(def.key);
@@ -1203,7 +1406,10 @@
     if (spec.error) return;
     state.picked[slug] = spec.values || {};
     const previous = state.slug === slug ? state.cards : {};
-    if (state.slug !== slug) state.view = {};
+    if (state.slug !== slug) {
+      state.view = {};
+      state.tables = {};
+    }
     state.gen += 1;
     state.slug = slug;
     state.lastSlug = slug;
@@ -1900,7 +2106,11 @@
             h("dt", null, "Database"),
             h("dd", null, where.studio_database && where.studio_database !== where.database ? `${where.studio_database} (in Metabase: ${where.database})` : where.database),
             h("dt", null, "Cards"),
-            h("dd", null, counts.join(", ") || "none")
+            h("dd", null, counts.join(", ") || "none"),
+            plan.explorable ? h("dt", null, "Explorable") : null,
+            plan.explorable ? h("dd", null, `${plural(plan.explorable, "table", "tables")}, each with a model in the collection`) : null,
+            where.version ? h("dt", null, "Metabase") : null,
+            where.version ? h("dd", null, where.version) : null
           )
         : null,
       liveList("Fix this first", plan.blockers, "stop"),

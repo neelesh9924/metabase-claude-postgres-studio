@@ -181,6 +181,26 @@ th { position: sticky; top: 0; z-index: 1; background: var(--surface); font-size
 tbody tr:hover td { background: var(--surface-2); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-note { padding: 6px 10px; font-size: 12px; color: var(--text-3); }
+.table-note .link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600;
+  text-decoration: underline; cursor: pointer; }
+
+/* an explorable table: its column titles open a menu that sorts and filters the loaded rows */
+th:has(> .col-title) { padding: 0; }
+.col-title { width: 100%; padding: 7px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: inherit;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.col-title:hover, .col-title[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+.col-title.on { color: var(--text); text-decoration: underline dotted; text-underline-offset: 3px; }
+.col-title:focus-visible { outline-offset: -2px; }
+.col-menu { position: absolute; top: 34px; left: 0; z-index: 3; display: grid; gap: 8px; width: 250px; max-width: calc(100% - 8px);
+  padding: 10px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
+.col-menu-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.col-menu-row .btn { flex: 1; }
+.col-field { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.col-field .input { width: 100%; min-width: 0; }
+.card-hint { flex: none; padding: 1px 7px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 11px; font-weight: 600;
+  color: var(--text-3); white-space: nowrap; }
+@container (max-width: 280px) { .card-hint { display: none; } }
 .sql { position: absolute; inset: 0; margin: 0; padding: 12px; overflow: auto; border-radius: var(--radius-s);
   background: var(--surface-2); color: var(--text); font: 12px/1.55 var(--mono); white-space: pre; }
 .sql:focus-visible { outline-offset: -2px; }

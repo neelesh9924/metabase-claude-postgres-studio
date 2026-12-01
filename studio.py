@@ -51,9 +51,9 @@ def cmd_q(args):
             # A dashboard's file runs on that dashboard's database, unless --db says otherwise.
             spec = specs.load(Path(args.file).resolve().parent.name)
             database = database or (spec or {}).get("database")
-        if args.file and filters.tags(sql):
-            # A card query with {{filters}}: run it for the dashboard's default values.
-            card = next((c for c in (spec or {}).get("cards", []) if c["key"] == Path(args.file).stem), None)
+        card = next((c for c in (spec or {}).get("cards", []) if c["key"] == Path(args.file).stem), None) if args.file else None
+        if args.file and (filters.tags(sql) or (card and card["explore"] and card["sql"] == sql.strip())):
+            # A card query with {{filters}}, or an explorable table: run it for the dashboard's default values.
             if card is None:
                 print("This query uses {{filters}}. Add the card and the filters to dashboard.json first.")
                 return 1
@@ -82,12 +82,13 @@ def cmd_check(args):
         known = ", ".join(specs.slugs()) or "none yet"
         print(f"No dashboard '{args.slug}'. Dashboards: {known}")
         return 1
+    problems = specs.check(spec)
     print(f"{spec['name']}: {len(spec['cards'])} cards")
-    for problem in spec["problems"]:
+    for problem in problems:
         print(f"  problem: {problem}")
-    if not spec["problems"]:
+    if not problems:
         print("  no problems")
-    return 1 if spec["problems"] else 0
+    return 1 if problems else 0
 
 
 def cmd_snapshot(args):

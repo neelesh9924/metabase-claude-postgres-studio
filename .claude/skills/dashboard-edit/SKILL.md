@@ -23,7 +23,12 @@ Inside the app, use the studio tools `list_tables`, `describe_table`, `run_query
    stay; an unused file is harmless.
 5. Keep the grid tidy: no overlaps, no gaps left by a removed card.
    For a filter, follow "Filters" in CLAUDE.md: add it to `filters`, then give each
-   card that should obey it the `{{key}}` in its query and the column in its `filters`.
+   card that should obey it the `{{key}}` in its query and, in its `filters`, the column
+   or `"value"`. A filter on a column worked out in the query, or on a true/false column,
+   is a value: put the work in a CTE and the condition on its result. For column-title
+   filters or sorting in Metabase, make the table explorable ("Explorable tables"); for a
+   chart that filters the dashboard when clicked, give it a `crossfilter` ("Click a chart
+   to filter"). Never answer that the studio cannot do these.
 6. Run `check_dashboard` and fix every problem it lists.
 7. Say in one or two sentences what changed. If part of the request could not be done,
    say which part and why.

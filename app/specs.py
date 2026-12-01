@@ -19,6 +19,8 @@ from . import config, db, filters, guard
 GRID_COLUMNS = 24
 DATA_DISPLAYS = {"scalar", "smartscalar", "line", "bar", "area", "combo", "row", "pie", "table"}
 TEXT_DISPLAYS = {"heading", "text"}
+CHARTS = {"line", "bar", "area", "combo", "row", "pie"}   # a click on one can set a dashboard filter
+LIST_MAX = 500   # choices a filter may list in dashboard.json
 _KEY = re.compile(r"^[a-z0-9_]+$")
 _SLUG = re.compile(r"^[a-z0-9_-]+$")
 # The dashboards' folders, their versions and the trash change one thing at a time, under this lock.
@@ -230,6 +232,22 @@ def show(slug, key, columns, on):
     path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
 
+def _choices(key, kind, listed, problems):
+    """A filter's own list of choices, checked: texts, or numbers for a number filter. None when it is not usable."""
+    good = [v for v in listed if isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v).strip()]
+    if not good or len(good) != len(listed) or len(good) > LIST_MAX:
+        problems.append(f"Filter '{key}': a list in 'values' must hold 1 to {LIST_MAX} texts or numbers.")
+        return None
+    if kind == "number":
+        try:
+            for value in good:
+                filters.check_value("number", value)
+        except filters.FilterError as exc:
+            problems.append(f"Filter '{key}': {exc}")
+            return None
+    return good
+
+
 def _filters(raw, folder, problems):
     """The dashboard's filters, checked."""
     out = []
@@ -243,6 +261,8 @@ def _filters(raw, folder, problems):
             continue
         item = {"key": key, "name": str(entry.get("name") or key), "type": entry["type"],
                 "default": entry.get("default"), "values": None}
+        if isinstance(item["default"], bool):
+            item["default"] = "true" if item["default"] else "false"
         try:
             filters.check_value(item["type"], item["default"])
         except filters.FilterError as exc:
@@ -250,10 +270,15 @@ def _filters(raw, folder, problems):
             item["default"] = None
         listed = entry.get("values")
         if listed:
-            if isinstance(listed, str) and _KEY.match(listed) and (folder / f"{listed}.sql").is_file():
+            if item["type"] not in ("text", "number"):
+                problems.append(f"Filter '{key}': only a text or number filter takes 'values'.")
+            elif isinstance(listed, list):
+                item["values"] = _choices(key, item["type"], listed, problems)
+            elif isinstance(listed, str) and _KEY.match(listed) and (folder / f"{listed}.sql").is_file():
                 item["values"] = listed
             else:
-                problems.append(f"Filter '{key}': 'values' must name a .sql file in the dashboard's folder.")
+                problems.append(f"Filter '{key}': 'values' must name a .sql file in the dashboard's folder, or list the "
+                                "choices.")
         out.append(item)
     return out
 
@@ -265,8 +290,20 @@ def effective(spec, values=None):
     return {f["key"]: values.get(f["key"]) for f in spec["filters"]}
 
 
-def query(card, spec, values=None):
-    """A card's query as it will run for these filter values. Raises filters.FilterError."""
+def query(card, spec, values=None, ask=True):
+    """A card's query as it will run for these filter values. Raises filters.FilterError.
+
+    An explorable table's query is wrapped, its filters on its own columns. A date filter on one needs the column's
+    type: asked of the database once (no row read), unless ask is False."""
+    if card.get("explore"):
+        def kinds():
+            if not ask and not db.columns_known(card["sql"], spec.get("database")):
+                raise filters.FilterError("Its columns are not known yet. Open the dashboard and let it draw.")
+            try:
+                return db.columns(card["sql"], spec.get("database"), source=f"columns {spec['slug']}/{card['key']}")
+            except (db.QueryError, guard.Rejected) as exc:
+                raise filters.FilterError(f"Its columns could not be read: {exc}") from None
+        return filters.around(card["sql"], card["filters"], spec["filters"], effective(spec, values), kinds)
     if not card.get("tags"):
         return card["sql"]
     return filters.render(card["sql"], card["filters"], spec["filters"], effective(spec, values), spec.get("database"))
@@ -274,13 +311,125 @@ def query(card, spec, values=None):
 
 def options_query(spec, key):
     """The query that lists a filter's choices, or None."""
-    entry = next((f for f in spec["filters"] if f["key"] == key and f["values"]), None)
+    entry = next((f for f in spec["filters"] if f["key"] == key and isinstance(f["values"], str)), None)
     if entry is None:
         return None
     try:
         return guard.check((config.DASHBOARDS_DIR / spec["slug"] / f"{entry['values']}.sql").read_text(encoding="utf-8"))
     except (OSError, guard.Rejected):
         return None
+
+
+def choices(spec, key):
+    """A filter's choices as they stand: its own list, or the first column of its .sql's saved result. None when it
+    has no list, or its list has not loaded yet."""
+    entry = next((f for f in spec["filters"] if f["key"] == key), None)
+    if entry is None:
+        return None
+    if isinstance(entry["values"], list):
+        return list(entry["values"])
+    listing = options_query(spec, key)
+    found = db.cache_get(listing, spec["database"]) if listing else None
+    return [row[0] for row in found["rows"]] if found else None
+
+
+def value_keys(spec):
+    """The filters some card's query uses as a value: one value at a time in Metabase."""
+    return {key for card in spec["cards"] if not card.get("explore")
+            for key in card.get("tags") or [] if card["filters"].get(key) == filters.VALUE}
+
+
+def _card_filters(item, sql, kinds, problems, database):
+    """Check how a card's query uses the dashboard's filters: a {{key}} on a table's column or as a value."""
+    key = item["key"]
+    bare = filters.bare(sql)
+    for tag in item["tags"]:
+        if tag not in kinds:
+            problems.append(f"Card '{key}' uses {{{{{tag}}}}}, but the dashboard has no filter with that key.")
+        elif item["explore"]:
+            problems.append(f"Card '{key}' is explorable, so its query takes no {{{{{tag}}}}}: the dashboard's filters apply "
+                            "to its own columns, named in its \"filters\".")
+        elif tag not in item["filters"]:
+            problems.append(f"Card '{key}' uses {{{{{tag}}}}}; add it to the card's \"filters\": its table.column, or "
+                            f"\"{filters.VALUE}\" when the query compares it with a value.")
+        elif item["filters"][tag] == filters.VALUE:
+            if kinds[tag] == "date":
+                problems.append(f"Card '{key}', filter '{tag}': a date range cannot be a value. Give it its table.column, "
+                                "or use a filter of type day.")
+            elif tag in bare:
+                problems.append(f"Card '{key}' uses {{{{{tag}}}}} as a value outside [[ ... ]]: put it inside, with its and, "
+                                "so the card runs when nothing is picked.")
+        elif kinds[tag] == "boolean":
+            problems.append(f"Card '{key}', filter '{tag}': a yes/no filter is a value. Write \"= {{{{{tag}}}}}\" inside "
+                            f"[[ ... ]] and give it \"{filters.VALUE}\" in the card's \"filters\".")
+        else:
+            try:
+                filters.column(item["filters"][tag], database)
+            except filters.FilterError as exc:
+                problems.append(f"Card '{key}', filter '{tag}': {exc}")
+
+
+def _card_extras(item, kinds, problems):
+    """Check an explorable table's filters on its own columns, and what clicking a chart sets."""
+    key = item["key"]
+    if item["explore"]:
+        if item["display"] != "table":
+            problems.append(f"Card '{key}': only a table can be explorable (\"explore\": true). A chart stays a SQL "
+                            "question, its filters before its totals.")
+        for name, column in item["filters"].items():
+            if name not in kinds:
+                problems.append(f"Card '{key}' filters on '{name}', but the dashboard has no filter with that key.")
+            elif not column.strip() or column == filters.VALUE:
+                problems.append(f"Card '{key}', filter '{name}': name the column of its own rows that the filter applies "
+                                "to, as its query names it.")
+    for name, column in item["crossfilter"].items():
+        if item["display"] not in CHARTS:
+            problems.append(f"Card '{key}': only a chart sets a filter when clicked (\"crossfilter\").")
+            break
+        if name not in kinds:
+            problems.append(f"Card '{key}': its \"crossfilter\" names '{name}', but the dashboard has no filter with that key.")
+        elif not column.strip():
+            problems.append(f"Card '{key}', crossfilter '{name}': name the chart's column whose value is set.")
+
+
+def problems_with_result(card, result, kinds):
+    """What a card's columns, as its last result has them, say against its explorable filters and its crossfilter."""
+    found = {c["name"]: c["type"] for c in (result or {}).get("columns") or []}
+    if not found:
+        return []
+    out = []
+    fits = {"text": {"text"}, "number": {"number"}, "boolean": {"bool"}, "date": {"date", "datetime"},
+            "day": {"date", "datetime"}}
+    for name, column in (card["filters"].items() if card.get("explore") else ()):
+        if name not in kinds:
+            continue
+        if column not in found:
+            out.append(f"\"{card['name']}\": the filter '{name}' names the column \"{column}\", which its rows do not have "
+                       f"({', '.join(found)}).")
+        elif found[column] not in fits[kinds[name]]:
+            out.append(f"\"{card['name']}\": the filter '{name}' is of type {kinds[name]}, but the column \"{column}\" holds "
+                       f"{found[column]} values.")
+    for name, column in card.get("crossfilter", {}).items():
+        if name in kinds and column not in found:
+            out.append(f"\"{card['name']}\": its crossfilter sets '{name}' from the column \"{column}\", which its rows do "
+                       f"not have ({', '.join(found)}).")
+    return out
+
+
+def check(spec):
+    """Every problem of a dashboard: its files', and what its cards' saved results say of the columns that its
+    explorable tables and crossfilters name. Never asks the database."""
+    problems = list(spec["problems"])
+    kinds = {f["key"]: f["type"] for f in spec["filters"]}
+    for card in spec["cards"]:
+        if not card["sql"] or not (card["explore"] or card["crossfilter"]):
+            continue
+        try:
+            result = db.cache_get(query(card, spec, ask=False), spec["database"], card["shown"])
+        except filters.FilterError:
+            continue
+        problems.extend(problems_with_result(card, result, kinds))
+    return problems
 
 
 def _int(card, field, problems, key):
@@ -350,7 +499,7 @@ def load(slug):
             problems.append(f'This dashboard belongs to the database "{out["database"]}", which is not in Settings.')
     database = out["database"]
     out["filters"] = _filters(raw.get("filters"), folder, problems)
-    known = {f["key"] for f in out["filters"]}
+    kinds = {f["key"]: f["type"] for f in out["filters"]}
 
     cards = raw.get("cards")
     if not isinstance(cards, list):
@@ -387,6 +536,9 @@ def load(slug):
             "filters": {str(k): str(v) for k, v in card["filters"].items()} if isinstance(card.get("filters"), dict) else {},
             "tags": [],
             "shown": allowed.get(key, []),
+            "explore": card.get("explore") is True,
+            "crossfilter": ({str(k): str(v) for k, v in card["crossfilter"].items()}
+                            if isinstance(card.get("crossfilter"), dict) else {}),
         }
         if item["row"] < 0 or item["col"] < 0 or item["col"] + item["size_x"] > GRID_COLUMNS:
             problems.append(f"Card '{key}' does not fit the {GRID_COLUMNS}-column grid.")
@@ -405,20 +557,12 @@ def load(slug):
                 item["sql"] = sql.strip()
                 item["sql_hash"] = db.sql_hash(sql, database)
                 item["tags"] = filters.tags(sql)
-                for tag in item["tags"]:
-                    if tag not in known:
-                        problems.append(f"Card '{key}' uses {{{{{tag}}}}}, but the dashboard has no filter with that key.")
-                    elif tag not in item["filters"]:
-                        problems.append(f"Card '{key}' uses {{{{{tag}}}}}; add it to the card's \"filters\" with its table.column.")
-                    else:
-                        try:
-                            filters.column(item["filters"][tag], database)
-                        except filters.FilterError as exc:
-                            problems.append(f"Card '{key}', filter '{tag}': {exc}")
+                _card_filters(item, sql, kinds, problems, database)
             except OSError:
                 problems.append(f"Card '{key}': the file {key}.sql is missing.")
             except guard.Rejected as exc:
                 problems.append(f"Card '{key}': {exc}")
+            _card_extras(item, kinds, problems)
         else:
             problems.append(f"Card '{key}': unknown display '{display}'.")
             continue

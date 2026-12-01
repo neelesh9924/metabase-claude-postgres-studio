@@ -4,6 +4,7 @@ echo   report argv, stdin and the environment in the answer
 plan   list the studio tools over HTTP, then answer with a plan
 build  write a dashboard into FAKE_ROOT, test its query through run_query, then answer
 edit   answer with one line
+full   an edit that writes tests/shop.py's dashboard, tests both its cards by file and checks it
 hang   start a child that sleeps, record both pids in FAKE_PIDFILE, then sleep
 limit  end with the turn-limit error
 mute   exit without a result
@@ -99,6 +100,19 @@ elif mode == "build":
         {"key": "tickets_today", "name": "Tickets today", "display": "scalar", "row": 0, "col": 0, "size_x": 6, "size_y": 3}]}),
         encoding="utf-8")
     finish("Built one card. Query said: " + answer["content"][0]["text"].splitlines()[0])
+elif mode == "full":
+    # An edit that gives the dashboard every kind of filter (tests/shop.py), tests both cards by file, then checks it.
+    slug = stdin.split("Dashboard: ")[1].split(" ")[0]
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import shop  # noqa: E402
+    shop.write(Path(os.environ["FAKE_ROOT"]) / "dashboards" / slug, database="main")
+    said = []
+    for key in ("states", "recent"):
+        tool("mcp__studio__run_query", {"file": f"dashboards/{slug}/{key}.sql"})
+        answer = studio("tools/call", {"name": "run_query", "arguments": {"file": f"dashboards/{slug}/{key}.sql"}})
+        said.append(answer["content"][0]["text"].splitlines()[0])
+    checked = studio("tools/call", {"name": "check_dashboard", "arguments": {"slug": slug}})["content"][0]["text"]
+    finish("Added the filters. " + " | ".join(said) + " | " + checked)
 else:
     if os.environ.get("FAKE_DROPS_DATABASE"):  # an edit that loses the line saying which database the dashboard is on
         path = Path(os.environ["FAKE_ROOT"]) / "dashboards" / os.environ["FAKE_DROPS_DATABASE"] / "dashboard.json"

@@ -28,6 +28,10 @@ class FakeMetabase:
             {"id": 502, "schema": "public", "table_name": "orders", "name": "status"},
         ]
         self.report_timezone = "Asia/Kolkata"
+        self.version = "v0.65.7"         # what /api/session/properties says; None says nothing
+        # The columns Metabase finds for a model when it is saved, as it describes its SQL: (name, base type).
+        self.model_columns = [("Order", "type/BigInteger"), ("Day", "type/Date"), ("Order state", "type/Text"),
+                              ("Subscribed", "type/Boolean"), ("Total", "type/Decimal")]
         self.dashboard_questions = True  # False: a Metabase that refuses dashboard_id on a card
         self.fail = None                 # (method, path, nth): answer 500 to the nth such request, once
         self._seen = {}
@@ -95,6 +99,12 @@ class FakeMetabase:
             return True  # "Our analytics": the key may write there, and the studio must never do it
         return self.collections.get(collection_id, {}).get("can_write", False)
 
+    def _describe(self, card):
+        """Like the real thing, a model gets its columns' metadata when it is saved."""
+        if card.get("type") == "model":
+            card["result_metadata"] = [{"name": name, "display_name": name, "base_type": kind,
+                                        "field_ref": ["field", name, {"base-type": kind}]} for name, kind in self.model_columns]
+
     def add_dashboard(self, collection_id, name="Someone's dashboard"):
         dash = {"id": self._id(), "name": name, "description": None, "collection_id": collection_id, "archived": False,
                 "can_write": self._writable(collection_id), "dashcards": [], "tabs": [], "updated_at": self._now()}
@@ -112,7 +122,8 @@ class FakeMetabase:
         if (method, path) == ("GET", "/api/user/current"):
             return 200, {"id": 1, "common_name": "studio-key", "is_superuser": False}
         if (method, path) == ("GET", "/api/session/properties"):
-            return 200, {"report-timezone-long": self.report_timezone}
+            return 200, {"report-timezone-long": self.report_timezone,
+                         **({"version": {"tag": self.version}} if self.version else {})}
         if (method, path) == ("GET", "/api/database"):
             return 200, {"data": self.databases}
         if (method, path) == ("GET", "/api/collection"):
@@ -154,6 +165,8 @@ class FakeMetabase:
             return 200, dash
         if (method, path) == ("POST", "/api/card"):
             dashboard_id = body.get("dashboard_id")
+            if dashboard_id is not None and body.get("type") == "model":
+                return 400, {"message": "A model cannot be saved in a dashboard."}
             if dashboard_id is not None:
                 if not self.dashboard_questions:
                     return 400, {"errors": {"dashboard_id": "unknown key"}}
@@ -165,6 +178,7 @@ class FakeMetabase:
             if not self._writable(collection_id):
                 return 403, {"message": "You don't have permissions to do that."}
             card = {**body, "id": self._id(), "archived": False, "dashboard_id": dashboard_id, "collection_id": collection_id}
+            self._describe(card)
             self.cards[card["id"]] = card
             if dashboard_id is not None:
                 dash["dashcards"].append({"id": self._id(), "card_id": card["id"], "row": 0, "col": 0, "size_x": 4, "size_y": 4})
@@ -179,5 +193,6 @@ class FakeMetabase:
             if not self._writable(card["collection_id"]):
                 return 403, {"message": "You don't have permissions to do that."}
             card.update(body)
+            self._describe(card)
             return 200, card
         return 404, {"message": f"fake Metabase has no {method} {path}"}

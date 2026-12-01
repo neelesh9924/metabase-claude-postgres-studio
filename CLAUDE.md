@@ -112,6 +112,8 @@ read two databases.
   card in Metabase and the old one in its trash.
 - `display`: `scalar`, `smartscalar`, `line`, `bar`, `area`, `combo`, `row`, `pie`,
   `table`. The text cards `heading` and `text` take `text` and have no query.
+- `explore` (a table) and `crossfilter` (a chart): see "Explorable tables" and "Click a
+  chart to filter" below.
 - `row`, `col`, `size_x`, `size_y`: Metabase's grid, 24 columns wide. Cards must not
   overlap. Sizes that work: KPI 6 x 3, chart 12 x 6, three across 8 x 6, heading 24 x 1.
 - `viz`: Metabase `visualization_settings`. Go live passes it to Metabase unchanged.
@@ -136,27 +138,39 @@ Other keys are kept for Metabase but the preview ignores them.
 
 ## Filters
 
-A dashboard may have filters: a date range, or a choice such as a status or a region.
-They work in the preview and become native Metabase filters at Go live.
+A dashboard may have filters: a date range, one day, a choice such as a status or a
+region, a number, or yes/no. They work in the preview and become native Metabase filters
+at Go live. A filter can apply to any column: a table's own, one worked out in the query
+(a status from a `case`), or a true/false one. Never tell the user a filter cannot be
+made; pick the way below that fits.
 
 In `dashboard.json`, beside `cards`:
 
 ```json
 "filters": [
   { "key": "date", "name": "Date", "type": "date", "default": "past30days" },
-  { "key": "status", "name": "Status", "type": "text", "values": "status_list" }
+  { "key": "status", "name": "Status", "type": "text", "values": "status_list" },
+  { "key": "state", "name": "Order state", "type": "text", "values": ["Late", "On time"] },
+  { "key": "subscribed", "name": "Subscribed", "type": "boolean" }
 ]
 ```
 
-- `type`: `date`, `text` or `number`.
+- `type`: `date` (a range with presets), `day` (one date), `text`, `number`, or `boolean`
+  (yes or no).
 - `default` for a date: `thisday`, `past1days`, `past7days`, `past30days`, `past90days`,
   `thismonth`, `past1months`, `thisyear`, or a range `2026-01-01~2026-01-31`. Leave it
-  out for "all time".
-- `values`: the name of a `.sql` file in the folder (here `status_list.sql`) whose first
-  column lists the choices. Keep it cheap: a small table, or `select distinct` on an
-  indexed column with a limit. Without it the user types the value.
+  out for "all time". For a day `2026-01-31`, for a boolean `true` or `false`.
+- `values`, for a text or number filter: its choices, either listed (`["Late", "On
+  time"]`, for a fixed set such as the labels a `case` makes) or the name of a `.sql` file
+  in the folder (here `status_list.sql`) whose first column lists them. Keep that query
+  cheap: a small table, or `select distinct` on an indexed column with a limit. Without
+  `values` the user types the value. A boolean offers Yes and No by itself.
 
-A card takes part by using the filter's key in its query and saying which column it is:
+A card takes part by using the filter's key in its query, and its `"filters"` says how,
+one of two ways.
+
+**On a table's column** (a field filter): `{{key}}` stands for a whole condition, and the
+card names the column. The only way to a date range.
 
 ```sql
 select (created_at at time zone '<zone>')::date as "Day", count(*) as "Orders"
@@ -170,17 +184,91 @@ group by 1 order by 1
   "filters": { "date": "orders.created_at", "status": "orders.status" }, ... }
 ```
 
-- `{{key}}` stands for a whole condition on that column. Never write
-  `created_at >= {{date}}`.
-- Put a filter that may be empty inside `[[ ... ]]` with its `and`; the part is left out
-  when nothing is picked. A `{{key}}` outside brackets becomes `TRUE` when empty.
+- Never write `created_at >= {{date}}`: `{{key}}` is the condition itself.
 - The column's table must appear in the query under its own name, with no alias:
   Metabase writes the condition as `"schema"."table"."column"`. `from orders o` breaks it.
 - The column must be a real column of that table, as `describe` shows it: `table.column`,
   or `schema.table.column` outside `public`.
+- A `{{key}}` outside brackets becomes `TRUE` when nothing is picked.
+
+**As a value** (a plain variable): `{{key}}` stands for the value picked, and the card
+says `"value"`. Use it for a column worked out in the query, a true/false column, one day,
+or a number to compare with. Filter a worked-out column after it is made: put the work in
+a CTE or a subquery and the condition on its result.
+
+```sql
+with t as (
+  select case when orders.shipped_at is null then 'Late' else 'On time' end as "Order state",
+         customers.subscribed as "Subscribed"
+  from orders join customers on customers.id = orders.customer_id
+  where {{date}}
+)
+select "Order state", count(*) as "Orders" from t
+where true [[and "Order state" = {{state}}]] [[and "Subscribed" = {{subscribed}}]]
+group by 1 order by 1
+```
+
+```json
+"filters": { "date": "orders.created_at", "state": "value", "subscribed": "value" }
+```
+
+- A value always sits inside `[[ ... ]]` with its `and`: the part is left out when
+  nothing is picked.
+- Text arrives as a varchar: compare it with a text column, or cast (`{{key}}::int`). A
+  number or a day compares with numbers or dates, a boolean with a true/false column.
+- One value at a time: Metabase offers a single choice for a value.
+- A date range cannot be a value. On a worked-out date, use a `day` filter
+  (`"Day" >= {{since}}`), or put the range on the table's own column as above. Keep the
+  bounded range on an indexed column inside the query: a filter on a worked-out column
+  narrows what that range read; it does not replace it.
+- A yes/no filter used as a value needs Metabase 0.56 or newer (on an explorable table's
+  column it works from 0.55); Go live says so on an older one.
+
+Either way:
+
+- Put a filter that may be empty inside `[[ ... ]]` with its `and`.
 - A query with `{{...}}` can only be tested by file, after `dashboard.json` names the
   filters and the card. It runs with the filters' defaults.
 - Add filters only when the user asks for them.
+
+## Explorable tables
+
+A table card may be explorable: `"explore": true`. Go live publishes its query as a
+Metabase model in the collection and the card as a query-builder question on it, so in
+Metabase its column titles filter, sort and summarize, its values drill through, and
+Explore opens it. The dashboard's filters apply to its own columns by their names: its
+query takes no `{{...}}`.
+
+```json
+{ "key": "recent", "name": "Recent orders", "display": "table", "explore": true,
+  "filters": { "date": "Ordered at", "state": "Order state", "subscribed": "Subscribed" }, ... }
+```
+
+- Use it when the user wants to filter, sort or explore a table by its columns, or a
+  dashboard filter on a worked-out or true/false column of a detail or report table.
+- Only tables. A chart stays a SQL question, its filters before its totals.
+- Its query reads rows the way any card does: bounded on an indexed column (the last 30
+  days, say). The filters narrow within that; Metabase and the preview both run them
+  around the query, and the heavy-query check judges what runs.
+- Each name in `filters` is one of its output columns, as the query names it; the filter's
+  type must fit it (a date filter on a date or timestamp, a boolean on true/false).
+- In the preview its column titles sort and filter the rows it has loaded.
+- Test it by file like any card: it runs with the filters' defaults, as the preview does.
+
+## Click a chart to filter
+
+A chart may set dashboard filters when clicked: `"crossfilter": { "<filter key>": "<column>" }`.
+A click on a bar, point or slice sets the filter to that point's value of the column; a
+second click on it clears it. In Metabase this is the dashboard card's click behaviour.
+
+```json
+{ "key": "states", "name": "Orders by state", "display": "bar",
+  "crossfilter": { "state": "Order state" }, ... }
+```
+
+- The column is one of the chart's own, usually its x axis or its series. The filter is
+  any of the dashboard's; the cards that use it, this one too, follow it.
+- Only charts: line, bar, area, combo, row, pie.
 
 ## SQL
 
@@ -200,7 +288,10 @@ group by 1 order by 1
 
 - One number: `scalar`. A number against the previous period: `smartscalar`.
 - Change over time: `line`, or `bar` for a few periods. Ranking: `row`. Share of a
-  whole with at most 6 slices: `pie`. Detail: `table`.
+  whole with at most 6 slices: `pie`. Detail: `table`, explorable when the user wants to
+  filter or sort it by its columns in Metabase.
+- A chart whose bars or slices name what the others show (a status, a region) can filter
+  the dashboard when clicked, when the user asks for that.
 - No dual axes. Two measures of different scale go in two cards.
 - At most 4 series in one chart; fold the rest into "Other" in the query.
 - `combo`: give every series a `display` in `series_settings`.

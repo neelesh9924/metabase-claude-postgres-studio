@@ -6,9 +6,16 @@ recording what it was published as, so the next Go live updates it. Before any w
 checked to really sit in that collection, so a wrong record cannot reach other work.
 
 Nothing here runs a query, apart from doctor's two SHOW statements.
+
+What is published: a SQL question per card, its filters as field filters (a table's column) or
+plain variables (a value); an explorable table as a model of its SQL in the collection plus a
+query-builder question on it, its filters mapped onto the model's columns; and a chart's
+crossfilter as its click behaviour. Go live first reads Metabase's version and refuses, before
+any write, a dashboard with a piece that Metabase is too old for.
 """
 import hashlib
 import json
+import re
 import threading
 import time
 import uuid
@@ -203,6 +210,47 @@ def status(slug):
     return found
 
 
+# ---- which Metabase ----
+
+# The oldest Metabase the studio's newer pieces are checked on, as its release line (0.55 is 55, and so is 1.55).
+LOWEST = 55
+BOOLEAN_VARIABLES = 56   # Metabase's yes/no variable came in 0.56; 0.55 saves one but cannot run it
+
+
+def version_of(properties):
+    """(release line, patch) and the tag, from /api/session/properties; (None, "") when Metabase does not say."""
+    tag = str(((properties or {}).get("version") or {}).get("tag") or "")
+    found = re.match(r"v?\d+\.(\d+)(?:\.(\d+))?", tag)
+    return ((int(found.group(1)), int(found.group(2) or 0)) if found else None), tag
+
+
+def pieces(spec):
+    """What in this dashboard needs a recent Metabase: [(what, release line it needs)]."""
+    out = []
+    values = specs.value_keys(spec)
+    if any(f["type"] == "boolean" and f["key"] in values for f in spec["filters"]):
+        out.append(("A yes/no filter used as a value", BOOLEAN_VARIABLES))   # on a model's column it works from 0.55
+    if values:
+        out.append(("A filter used as a value", LOWEST))
+    if any(c.get("explore") for c in spec["cards"]):
+        out.append(("An explorable table", LOWEST))
+    if any(c.get("crossfilter") for c in spec["cards"]):
+        out.append(("A chart that filters the dashboard when clicked", LOWEST))
+    return out
+
+
+def _too_old(spec, properties):
+    """(blockers, warnings) about this Metabase's version and what the dashboard needs of it."""
+    needs = pieces(spec)
+    if not needs:
+        return [], []
+    found, tag = version_of(properties)
+    if found is None:
+        return [], ["Metabase did not say its version. The studio checks its newer pieces on Metabase 0.55 and later."]
+    return [f"{what} needs Metabase 0.{line} or newer, and this one is {tag.lstrip('v')}. Update Metabase, or ask Claude "
+            "to do without it." for what, line in needs if found[0] < line], []
+
+
 # ---- the confirmation ----
 
 def plan(slug):
@@ -216,15 +264,17 @@ def plan(slug):
     cards = [c for c in spec["cards"] if c["sql"]]
     if not cards:
         blockers.append("The dashboard has no card with a query.")
+    kinds = {f["key"]: f["type"] for f in spec["filters"]}
     for card in cards:
         try:
-            result = db.cache_get(specs.query(card, spec), spec["database"], card["shown"])
+            result = db.cache_get(specs.query(card, spec, ask=False), spec["database"], card["shown"])
         except filters.FilterError as exc:
             blockers.append(f'"{card["name"]}": {exc}')
             continue
         if result is None:
             blockers.append(f'"{card["name"]}" has not drawn yet. Open the dashboard and let every card load.')
             continue
+        blockers.extend(specs.problems_with_result(card, result, kinds))
         # Metabase runs the query as it is written: what is hidden here is not hidden there.
         flagged = [c for c in result["columns"] if c.get("pii") or c.get("revealed")]
         secret = [c["name"] for c in flagged if c.get("sensitive") != "personal"]
@@ -245,10 +295,15 @@ def plan(slug):
     live = None
     try:
         where = target(spec["database"])
+        properties = _call("GET", "/api/session/properties") or {}
+        where["version"] = version_of(properties)[1].lstrip("v")
+        old, unsure = _too_old(spec, properties)
+        blockers.extend(old)
+        warnings.extend(unsure)
         if spec["filters"]:
             _field_ids(spec, where)
-        if any(f["type"] == "date" for f in spec["filters"]):
-            theirs = (_call("GET", "/api/session/properties") or {}).get("report-timezone-long")
+        if any(f["type"] in ("date", "day") for f in spec["filters"]):
+            theirs = properties.get("report-timezone-long")
             if theirs and theirs != config.TIMEZONE:
                 warnings.append(f"Metabase counts days in {theirs}, the studio in {config.TIMEZONE}. Around midnight a date "
                                 "filter can show a different day there. Set the same time zone in Settings.")
@@ -266,6 +321,12 @@ def plan(slug):
     gone = [key for key in recorded if key not in keys]
     if gone:
         warnings.append(f"{len(gone)} {'card' if len(gone) == 1 else 'cards'} removed here will go to Metabase's trash.")
+    explored = {c["key"] for c in cards if c["explore"]}
+    unmodelled = [key for key in ((state.get("models") or {}) if live else {}) if key not in explored]
+    if unmodelled:
+        warnings.append(f"{len(unmodelled)} {'table is' if len(unmodelled) == 1 else 'tables are'} no longer explorable: "
+                        f"{'its model goes' if len(unmodelled) == 1 else 'their models go'} to Metabase's trash, and "
+                        "anything built on it in Metabase stops working.")
     return {
         "slug": slug,
         "name": spec["name"],
@@ -273,6 +334,7 @@ def plan(slug):
         "mode": "update" if live else "create",
         "cards": {"create": len([k for k in keys if k not in recorded]),
                   "update": len([k for k in keys if k in recorded]), "trash": len(gone)},
+        "explorable": len([c for c in cards if c["explore"]]),
         "blockers": blockers,
         "warnings": warnings,
         "sensitive": sensitive,
@@ -286,6 +348,8 @@ def _field_ids(spec, where):
     wanted = {}
     for card in spec["cards"]:
         for key in card.get("tags") or []:
+            if card["filters"].get(key) == filters.VALUE:
+                continue   # a plain variable: no column
             try:
                 wanted[(card["key"], key)] = filters.column(card["filters"][key], spec["database"])[2]
             except (KeyError, filters.FilterError) as exc:
@@ -306,43 +370,135 @@ def _parameter_id(slug, key):
     return hashlib.sha256(f"{slug}:{key}".encode()).hexdigest()[:8]
 
 
+def _listed(spec, key):
+    """A filter's choices for a Metabase dropdown, as they stand here: opening the list in Metabase runs nothing."""
+    return [value for value in specs.choices(spec, key) or [] if value is not None]
+
+
+def _from_list(choices):
+    return {"values_query_type": "list", "values_source_type": "static-list", "values_source_config": {"values": choices}}
+
+
 def _parameters(spec):
     """The dashboard's filter widgets, the way Metabase stores them."""
+    singles = specs.value_keys(spec)
     out = []
     for entry in spec["filters"]:
         widget, section = filters.WIDGETS[entry["type"]]
         parameter = {"id": _parameter_id(spec["slug"], entry["key"]), "name": entry["name"], "slug": entry["key"],
                      "type": widget, "sectionId": section}
         if entry["default"] not in (None, ""):
-            parameter["default"] = entry["default"] if entry["type"] == "date" else [entry["default"]]
-        listing = specs.options_query(spec, entry["key"])
-        found = db.cache_get(listing, spec["database"]) if listing else None
-        if found:
-            # The choices as they were when the dashboard was last drawn here; opening the list in Metabase runs nothing.
-            parameter.update({"values_query_type": "list", "values_source_type": "static-list",
-                              "values_source_config": {"values": [row[0] for row in found["rows"] if row[0] is not None]}})
+            if entry["type"] in ("date", "day"):
+                parameter["default"] = entry["default"]
+            elif entry["type"] == "boolean":
+                parameter["default"] = [filters.truth(entry["default"])]
+            else:
+                parameter["default"] = [entry["default"]]
+        choices = _listed(spec, entry["key"])
+        if choices:
+            parameter.update(_from_list(choices))
+        if entry["key"] in singles and entry["type"] in ("text", "number"):
+            parameter["isMultiSelect"] = False   # the query compares it with one value
         out.append(parameter)
     return out
 
 
 def _card_body(card, where, spec, fields):
+    """A card's SQL question: a filter on a table's column is a field filter, one used as a value a plain variable."""
     names = {f["key"]: f for f in spec["filters"]}
-    tags = {}
+    tags, parameters = {}, []
     for key in card.get("tags") or []:
-        tags[key] = {
-            "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{spec['slug']}/{card['key']}/{key}")),
-            "name": key, "display-name": names[key]["name"], "type": "dimension",
-            "dimension": ["field", fields[(card["key"], key)], None],
-            "widget-type": filters.WIDGETS[names[key]["type"]][0],
-        }
+        entry = names[key]
+        tag = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{spec['slug']}/{card['key']}/{key}")),
+               "name": key, "display-name": entry["name"]}
+        widget = filters.WIDGETS[entry["type"]][0]
+        parameter = {"id": tag["id"], "type": widget, "name": entry["name"], "slug": key}
+        if card["filters"][key] == filters.VALUE:
+            tag["type"] = filters.VARIABLES[entry["type"]]
+            parameter["target"] = ["variable", ["template-tag", key]]
+            choices = _listed(spec, key)
+            if choices:
+                parameter.update(_from_list(choices))   # the question's own dropdown, opened on its own
+            if entry["type"] in ("text", "number"):
+                parameter["isMultiSelect"] = False
+        else:
+            tag.update({"type": "dimension", "dimension": ["field", fields[(card["key"], key)], None], "widget-type": widget})
+            parameter["target"] = ["dimension", ["template-tag", key]]
+        tags[key] = tag
+        parameters.append(parameter)
     return {
         "name": card["name"],
         "display": card["display"],
         "type": "question",
         "dataset_query": {"database": where["database_id"], "type": "native",
                           "native": {"query": card["sql"], "template-tags": tags}},
+        "parameters": parameters,
         "visualization_settings": card["viz"],
     }
+
+
+def _model_body(card, where, spec):
+    """An explorable table's rows, as a Metabase model of its SQL. It lives in the collection: a model cannot sit in a
+    dashboard."""
+    return {
+        "name": card["name"],
+        "type": "model",
+        "display": "table",
+        "description": f"The rows behind “{card['name']}” on the dashboard “{spec['name']}”. Kept by the "
+                       "studio: change it there.",
+        "dataset_query": {"database": where["database_id"], "type": "native",
+                          "native": {"query": card["sql"], "template-tags": {}}},
+        "visualization_settings": {},
+    }
+
+
+def _explore_body(card, where, model_id):
+    """The question on an explorable table's model, made in the query builder's terms: Metabase then gives its column
+    titles' filter, sort and summarize, drill-through and Explore."""
+    return {
+        "name": card["name"],
+        "display": "table",
+        "type": "question",
+        "dataset_query": {"database": where["database_id"], "type": "query", "query": {"source-table": f"card__{model_id}"}},
+        "parameters": [],
+        "visualization_settings": card["viz"],
+    }
+
+
+def _refs(model, card):
+    """How Metabase names each of a model's columns, for the filters to point at: {column: field reference}."""
+    refs = {}
+    for column in model.get("result_metadata") or []:
+        if isinstance(column, dict) and column.get("name"):
+            refs[column["name"]] = column.get("field_ref") or ["field", column["name"], {"base-type": column.get("base_type")}]
+    missing = [name for name in card["filters"].values() if name not in refs]
+    if missing:
+        raise MetabaseError(f'Metabase does not list the column "{missing[0]}" of "{card["name"]}". Open the model in '
+                            "Metabase once, or check the column's name, then Go live again.")
+    return refs
+
+
+def _save_card(state, key, body, dashboard_id, where, slug):
+    known = state["cards"].get(key)
+    if known and _owned_card(known, dashboard_id, where):
+        _call("PUT", f"/api/card/{known}", body)
+        return known
+    state["cards"][key] = _create_card(body, dashboard_id, where)
+    _save_state(slug, state)
+    return state["cards"][key]
+
+
+def _save_model(state, card, where, spec, dashboard_id):
+    """Create or update an explorable table's model. Returns it as Metabase has it, with its columns."""
+    models = state.setdefault("models", {})
+    body = _model_body(card, where, spec)
+    known = models.get(card["key"])
+    if known and _owned_card(known, dashboard_id, where):
+        _call("PUT", f"/api/card/{known}", body)
+    else:
+        models[card["key"]] = _call("POST", "/api/card", {**body, "collection_id": where["collection_id"]})["id"]
+        _save_state(spec["slug"], state)
+    return _call("GET", f"/api/card/{models[card['key']]}")
 
 
 def _create_card(body, dashboard_id, where):
@@ -355,12 +511,35 @@ def _create_card(body, dashboard_id, where):
     return _call("POST", "/api/card", {**body, "collection_id": where["collection_id"]})["id"]
 
 
-def _mappings(spec, card, card_id):
-    return [{"parameter_id": _parameter_id(spec["slug"], key), "card_id": card_id,
-             "target": ["dimension", ["template-tag", key], {"stage-number": 0}]} for key in card.get("tags") or []]
+def _mappings(spec, card, card_id, refs=None):
+    """Which filter drives what in a card: a template tag of its SQL, or a column of its model."""
+    pid = lambda key: _parameter_id(spec["slug"], key)  # noqa: E731
+    if card.get("explore"):
+        return [{"parameter_id": pid(key), "card_id": card_id, "target": ["dimension", refs[column], {"stage-number": 0}]}
+                for key, column in card["filters"].items()]
+    out = []
+    for key in card.get("tags") or []:
+        if card["filters"].get(key) == filters.VALUE:
+            target = ["variable", ["template-tag", key]]
+        else:
+            target = ["dimension", ["template-tag", key], {"stage-number": 0}]
+        out.append({"parameter_id": pid(key), "card_id": card_id, "target": target})
+    return out
 
 
-def _dashcards(spec, card_ids, current):
+def _clicks(spec, card):
+    """A chart's click behaviour: the clicked point's value of a column sets a dashboard filter (Metabase's crossfilter)."""
+    if not card.get("crossfilter"):
+        return {}
+    mapping = {}
+    for key, column in card["crossfilter"].items():
+        pid = _parameter_id(spec["slug"], key)
+        mapping[pid] = {"id": pid, "source": {"type": "column", "id": column, "name": column},
+                        "target": {"type": "parameter", "id": pid}}
+    return {"click_behavior": {"type": "crossfilter", "parameterMapping": mapping}}
+
+
+def _dashcards(spec, card_ids, current, refs):
     placed = {dc["card_id"]: dc["id"] for dc in current.get("dashcards") or [] if dc.get("card_id")}
     tabs = current.get("tabs") or []
     out = []
@@ -372,8 +551,8 @@ def _dashcards(spec, card_ids, current):
             entry["dashboard_tab_id"] = tabs[0]["id"]
         if card["sql"]:
             card_id = card_ids[card["key"]]
-            entry.update(id=placed.get(card_id, fresh), card_id=card_id, visualization_settings={},
-                         parameter_mappings=_mappings(spec, card, card_id))
+            entry.update(id=placed.get(card_id, fresh), card_id=card_id, visualization_settings=_clicks(spec, card),
+                         parameter_mappings=_mappings(spec, card, card_id, refs.get(card["key"])))
         else:
             entry.update(id=fresh, card_id=None, visualization_settings={
                 "virtual_card": {"name": None, "display": card["display"], "visualization_settings": {},
@@ -410,14 +589,14 @@ def publish(slug, sensitive_ok=False):
 
         fields = _field_ids(spec, where) if spec["filters"] else {}
         cards = [c for c in spec["cards"] if c["sql"]]
+        # The models first: a column Metabase does not list stops Go live before any question changes.
+        refs, models = {}, {}
+        for card in [c for c in cards if c["explore"]]:
+            model = _save_model(state, card, where, spec, dashboard_id)
+            refs[card["key"]], models[card["key"]] = _refs(model, card), model["id"]
         for card in cards:
-            body = _card_body(card, where, spec, fields)
-            known = state["cards"].get(card["key"])
-            if known and _owned_card(known, dashboard_id, where):
-                _call("PUT", f"/api/card/{known}", body)
-            else:
-                state["cards"][card["key"]] = _create_card(body, dashboard_id, where)
-                _save_state(slug, state)
+            body = _explore_body(card, where, models[card["key"]]) if card["explore"] else _card_body(card, where, spec, fields)
+            _save_card(state, card["key"], body, dashboard_id, where, slug)
 
         keep = {c["key"] for c in cards}
         for key in [k for k in state["cards"] if k not in keep]:
@@ -425,12 +604,18 @@ def publish(slug, sensitive_ok=False):
             if _owned_card(card_id, dashboard_id, where):
                 _call("PUT", f"/api/card/{card_id}", {"archived": True})
             _save_state(slug, state)
+        explored = {c["key"] for c in cards if c["explore"]}
+        for key in [k for k in state.get("models", {}) if k not in explored]:
+            model_id = state["models"].pop(key)   # a table removed, or no longer explorable: its model goes to the trash
+            if _owned_card(model_id, dashboard_id, where):
+                _call("PUT", f"/api/card/{model_id}", {"archived": True})
+            _save_state(slug, state)
 
         current = _call("GET", f"/api/dashboard/{dashboard_id}")
         # Tabs are sent back as they are: leaving them out would delete tabs added in Metabase.
         saved = _call("PUT", f"/api/dashboard/{dashboard_id}", {
             "name": spec["name"], "description": spec["description"] or None,
-            "dashcards": _dashcards(spec, state["cards"], current),
+            "dashcards": _dashcards(spec, state["cards"], current, refs),
             "parameters": _parameters(spec),
             "tabs": [{"id": tab["id"], "name": tab["name"]} for tab in current.get("tabs") or []]})
         state.update({

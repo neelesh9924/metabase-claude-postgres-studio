@@ -59,10 +59,10 @@ def _query_text(args, job):
             text = path.read_text(encoding="utf-8")
         except OSError:
             raise ToolError(f"{args['file']} does not exist.") from None
-        if not filters.tags(text):
-            return text
         spec = specs.load(path.parent.name)
         card = next((c for c in (spec or {}).get("cards", []) if c["key"] == path.stem), None)
+        if not filters.tags(text) and not (card and card["explore"] and card["sql"] == text.strip()):
+            return text
         if card is None:
             raise ToolError("This query uses {{filters}}. Add the card and the filters to dashboard.json first, then run it by file.")
         try:
@@ -110,7 +110,7 @@ def _check_dashboard(job, args):
     if spec is None:
         return "No such dashboard yet: its dashboard.json is missing."
     head = f"{spec['name']}: {len(spec['cards'])} cards"
-    problems = list(spec["problems"])
+    problems = specs.check(spec)
     if job.database and spec["database"] != job.database:
         problems.insert(0, f'dashboard.json must say "database": "{job.database}", the database this dashboard is built on.')
     if not problems:

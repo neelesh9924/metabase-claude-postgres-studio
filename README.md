@@ -20,7 +20,8 @@ The numbers in these pictures are made up.
 - [Claude Code](https://code.claude.com/docs/en/setup), installed and signed in (`claude`
   works in a terminal).
 - One or more PostgreSQL databases. A user that can only read is the safe choice.
-- For publishing: Metabase with an API key. Tested on Metabase 0.55.
+- For publishing: Metabase 0.55 or newer, with an API key. Checked on 0.55 and 0.65. A
+  yes/no filter that a query uses as a value needs 0.56 or newer.
 
 ## Start
 
@@ -81,11 +82,27 @@ is on it, and one query cannot read two databases.
 ![Choosing the database for a new dashboard](docs/img/databases.png)
 
 **Filters.** Ask for "a date filter and a status filter" and the dashboard gets a filter
-row: a date range with presets, and dropdowns or text boxes. They filter the preview and
-become native Metabase filters at Go live. A dropdown's choices are taken as they were
-when you last opened the dashboard here, so opening the list in Metabase runs nothing.
-Metabase counts days in its own report time zone. Go live warns when it differs from the
-studio's, so that a date filter means the same days in both.
+row: a date range with presets, one day, dropdowns, text and number boxes, and Yes/No.
+They filter the preview and become native Metabase filters at Go live. A filter can work
+on any column: a table's own, one the query works out (a status from a `case`), or a
+true/false one; on a worked-out column Claude filters after the query has made it. A
+dropdown's choices are a fixed list, or taken as they were when you last opened the
+dashboard here, so opening the list in Metabase runs nothing. Metabase counts days in its
+own report time zone. Go live warns when it differs from the studio's, so that a date
+filter means the same days in both.
+
+**Explorable tables.** Ask for a table you can filter and sort by its columns, and Claude
+makes it explorable. Go live publishes its query as a Metabase model, in the same
+collection, with the card as a query-builder question on it. In Metabase a click on one
+of its values filters by it (is, is not), and opened from its title the table's column
+titles have the full menu: filter by this column, sort, distribution, summarize. From
+Metabase 0.65 its column titles also sort it right on the dashboard. The dashboard's
+filters apply to its own columns, worked-out and true/false ones too. In the preview its
+column titles sort and filter the rows it has loaded.
+
+**Click to filter.** A chart can filter the dashboard: click a bar, point or slice and the
+dashboard's filter takes its value; click it again to clear it. It works the same in the
+preview and, as the card's click behaviour, in Metabase.
 
 ![A dashboard with a date filter and a status filter](docs/img/filters.png)
 
@@ -159,7 +176,11 @@ it wider or narrower, or focus it and use the arrow keys, Home and End; the widt
   card that has one cannot be published.
 - Nothing runs on its own. The database is queried only when a card with a new query is
   shown, when you press Refresh, or when Claude tests a query for a request you made.
-  Results are kept on disk, so reopening the app costs no query.
+  Results are kept on disk, so reopening the app costs no query. An explorable table with a
+  date filter is asked once for its columns' types (`LIMIT 0`: no row is read).
+- An explorable table's filters run around its query, as they do in Metabase. The query
+  keeps its own bounded range on an indexed column, and the heavy-query check judges the
+  query as it runs, filters and all.
 - Every query is written to `data/logs/queries.log` with its source.
 
 **Claude**
@@ -174,7 +195,9 @@ it wider or narrower, or focus it and use the arrow keys, Home and End; the widt
 
 - Go live writes only into the one collection you chose, and uses only the Metabase
   database you matched to the dashboard's own. Before any write, every recorded id is
-  checked to sit in that collection.
+  checked to sit in that collection. An explorable table's model goes there too.
+- It reads Metabase's version first. A piece that version cannot run is named before
+  anything is written, so nothing is half-published.
 - It runs no query. Metabase runs the cards when someone opens the dashboard there.
 - The API key stays with the local server. The page and Claude never get it.
 
@@ -253,7 +276,7 @@ in `.claude/skills/` describe the work, and the commands above stand in for the 
 - A dashboard reads one database. A query cannot join two, and a dashboard cannot be
   moved to another database later.
 - The launcher is for Windows. `python studio.py` may work elsewhere but is untested.
-- Tested against Metabase 0.55 only.
+- Checked against Metabase 0.55.24 and 0.65.7.
 
 ## Development
 

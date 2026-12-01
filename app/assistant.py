@@ -55,6 +55,10 @@ RULES = (
     "reasonable choice and say which. Never invent a table, a column or what a value means. If the data "
     "for a card is not there, leave the card out and say so.\n"
     "6. Reply in short plain sentences. No markdown tables and no headings; the panel shows plain text.\n"
+    "7. The studio makes full Metabase dashboards: filters on any column (a table's own, or a value the query "
+    "compares with, so a column worked out in SQL or a true/false one works too), explorable tables whose column "
+    "titles filter, sort and summarize in Metabase, and charts that filter the dashboard when clicked. CLAUDE.md says "
+    "how to write each. Never say the studio cannot do these; rules 3 and 5 still hold for every one of them.\n"
 )
 PLAN_SHAPE = (
     '{"slug": "<a-z, 0-9 and _>", "name": "<dashboard name>", "description": "<one sentence>", '
@@ -72,7 +76,7 @@ ALL_TOOLS = ("list_tables", "describe_table", "run_query", "check_dashboard")
 
 
 def rules():
-    return RULES + (f'7. "Today", days and months are counted in the time zone {config.TIMEZONE}. '
+    return RULES + (f'8. "Today", days and months are counted in the time zone {config.TIMEZONE}. '
                     "Convert a timestamp to it before grouping by day.\n")
 
 
