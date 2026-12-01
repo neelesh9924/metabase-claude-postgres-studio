@@ -69,6 +69,15 @@ class AssistantTest(StudioCase):
             self.addCleanup(patch.stop)
         return fake, calls
 
+    def test_a_long_written_requirement_is_taken_and_only_a_longer_one_refused(self):
+        # The owner's reporting requirement ran past the old 4,000 characters and was refused; a request runs to 50,000.
+        self.mode("plan")
+        requirement = "Daily orders by region, read-only: one card a line. " * 600       # about 31,000 characters
+        self.assertIsNone(self.assistant.ask("new", None, requirement))
+        self.settle()
+        self.assertEqual(self.draft()[0]["text"], requirement.strip())
+        self.assertEqual(self.assistant.ask("new", None, "x" * 50_001), "That is too long; keep it under 50000 characters.")
+
     def test_plan_then_build_then_change(self):
         # 1. A new dashboard starts with a plan, and planning cannot query.
         self.mode("plan")
