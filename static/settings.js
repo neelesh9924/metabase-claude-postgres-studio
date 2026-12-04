@@ -205,6 +205,13 @@ window.studioSettings = (() => {
 
   function databasesSection() {
     const box = ui.h("div", { class: "db-list" });
+    const removers = new WeakMap();   // a closed database -> its Remove, which its form shows once open
+    // A database's right-click: its own buttons (Edit, or Close and its form's), and Remove last, asked as its Remove asks.
+    ui.menu(box, ".db[data-db]", (el) => {
+      const options = ui.buttonOptions(el.querySelectorAll(".db-row button, .form-foot button"));
+      const remove = removers.get(el);
+      return remove ? [...options, "-", { label: "Remove", danger: true, run: remove }] : options;
+    });
     // Drawn afresh each time: the focus goes back to the control with the same data-key (or the one asked for).
     const draw = (message, focus) => {
       const had = box.contains(document.activeElement) ? document.activeElement.dataset.key : null;
@@ -216,12 +223,15 @@ window.studioSettings = (() => {
           openDb = open ? null : db.id;
           draw();
         };
-        return ui.h("div", { class: "db" },
+        const edit = ui.h("button", { class: "btn small", type: "button", "data-key": `toggle:${db.id}`, "aria-expanded": String(open),
+          "aria-label": `${open ? "Close" : "Edit"} “${db.name}”`, onclick: toggle }, open ? "Close" : "Edit");
+        const row = ui.h("div", { class: "db", "data-db": db.id },
           ui.h("div", { class: "db-row" },
             ui.h("div", { class: "db-text" }, ui.h("strong", null, db.name), ui.h("span", { class: "field-hint" }, `${db.dbname} on ${db.host} · `, tablesLine(db))),
-            ui.h("button", { class: "btn small", type: "button", "data-key": `toggle:${db.id}`, "aria-expanded": String(open),
-              "aria-label": `${open ? "Close" : "Edit"} “${db.name}”`, onclick: toggle }, open ? "Close" : "Edit")),
+            edit),
           open ? databaseForm(db, draw, message) : null);
+        if (!open) removers.set(row, () => askRemove(db, edit, null, draw));
+        return row;
       });
       const add = openDb === "new"
         ? ui.h("div", { class: "db" },

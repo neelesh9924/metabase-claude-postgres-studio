@@ -15,6 +15,7 @@ window.studioDashboard = (() => {
   function open(ui, spec) {
     const { h, icon } = ui;
     const versions = h("div", { class: "versions" }, h("p", { class: "live-soft" }, "Reading its versions…"));
+    ui.menu(versions, ".version", (el) => ui.buttonOptions(el.querySelectorAll("button")));   // Go back to this, on a right-click too
     const remove = h("button", { class: "btn danger small", type: "button" }, icon("trash", 14), "Remove from the studio…");
     remove.addEventListener("click", () => {
       ui.closeDialog();

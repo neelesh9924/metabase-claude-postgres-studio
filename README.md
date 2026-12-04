@@ -157,6 +157,9 @@ page or an action. Alt+N starts a new dashboard, Ctrl+/ goes to Ask Claude, Alt+
 Alt+↓ step through the dashboards, and **?** lists every key; the first Tab reaches links
 that skip to the dashboard or to Ask Claude. Drag the Ask Claude panel's left edge to make
 it wider or narrower, or focus it and use the arrow keys, Home and End; the width is kept.
+A right-click (or the menu key, or Shift+F10) on a dashboard or a draft in the sidebar, a
+card, Claude's reply, an attached file, a version, a Trash entry or a database in Settings
+lists what its own buttons do, Remove or Delete last; each does exactly what its button does.
 
 ## How it stays safe
 

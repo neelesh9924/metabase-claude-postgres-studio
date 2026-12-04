@@ -146,3 +146,106 @@ export function turn(update) {
     return result;
   });
 }
+
+// A thing's options on a right-click (or the keyboard's menu key, or Shift+F10): a small list by the pointer of what the
+// thing's own buttons do, in the same words and run by the same code, a danger (Delete) last and in red (brand.css
+// .ctx-menu). options(el) gives the list for the thing pressed, el being the nearest match of selector inside root: each
+// { label, run(el), danger, disabled }, or "-" for a line between; an empty list leaves the browser's own menu. So does a
+// field being typed in, a link (its own menu opens it in a new tab), and words picked to copy. The list sits in the top
+// layer (a popover), inside an open dialog when the thing is in one; it goes on Escape, Tab, a press elsewhere, a wheel
+// turned elsewhere, a resize or the window losing focus, focus going back where it was; a page scrolling by itself (its
+// pictures loading, a list drawn again) leaves it open. The arrow keys, Home and End move through it.
+let opened = null;
+
+function shut(back = true) {
+  if (!opened) return;
+  const { box, el, before, undo } = opened;
+  opened = null;
+  undo();
+  el.classList.remove("ctx-on");
+  box.remove();
+  if (back && before && before.isConnected && typeof before.focus === "function") before.focus({ preventScroll: true });
+}
+
+export function menu(root, selector, options) {
+  root.addEventListener("contextmenu", (event) => {
+    const el = event.target.closest(selector);
+    if (!el || !root.contains(el)) return;
+    if (event.target.closest("input, textarea, select, a[href], [contenteditable]:not([contenteditable='false'])")) return;
+    const picked = window.getSelection();
+    if (picked && !picked.isCollapsed && String(picked).trim() && el.contains(picked.anchorNode)) return;
+    const list = (options(el) || []).filter(Boolean);
+    if (!list.some((o) => o !== "-")) return;
+    event.preventDefault();
+    const keyed = event.button !== 2;   // the menu key or Shift+F10 (no right button): by the thing, not the pointer
+    const at = keyed ? el.getBoundingClientRect() : null;
+    show(list, keyed ? at.left + 16 : event.clientX, keyed ? at.top + Math.min(at.height, 32) : event.clientY, el, keyed);
+  });
+}
+
+function show(list, x, y, el, keyed) {
+  shut(false);
+  const before = document.activeElement;
+  const box = document.createElement("div");
+  box.className = "ctx-menu";
+  box.setAttribute("role", "menu");
+  box.tabIndex = -1;
+  const items = [];
+  for (const o of list) {
+    if (o === "-") {
+      if (items.length && box.lastElementChild?.tagName !== "HR") {
+        const line = document.createElement("hr");
+        line.setAttribute("role", "separator");
+        box.append(line);
+      }
+      continue;
+    }
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = o.danger ? "ctx-item danger" : "ctx-item";
+    item.setAttribute("role", "menuitem");
+    item.tabIndex = -1;
+    item.textContent = o.label;
+    if (o.disabled) item.setAttribute("aria-disabled", "true");
+    item.addEventListener("click", () => {
+      if (o.disabled) return;
+      shut();
+      o.run(el);
+    });
+    box.append(item);
+    items.push(item);
+  }
+  if (box.lastElementChild?.tagName === "HR") box.lastElementChild.remove();
+  (el.closest("dialog[open]") || document.body).append(box);
+  if (box.showPopover) {
+    box.popover = "manual";
+    box.showPopover();
+  }
+  const pad = 8;
+  box.style.left = `${Math.max(pad, Math.min(x, innerWidth - box.offsetWidth - pad))}px`;
+  box.style.top = `${y + box.offsetHeight + pad > innerHeight ? Math.max(pad, y - box.offsetHeight) : y}px`;
+  el.classList.add("ctx-on");
+  const move = (to) => items[(to + items.length) % items.length].focus();
+  const keys = (event) => {
+    const now = items.indexOf(document.activeElement);
+    if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); shut(); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); move(now + 1); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); move(now < 0 ? -1 : now - 1); }
+    else if (event.key === "Home") { event.preventDefault(); move(0); }
+    else if (event.key === "End") { event.preventDefault(); move(-1); }
+  };
+  const away = (event) => { if (!box.contains(event.target)) shut(false); };
+  const gone = () => shut(false);
+  box.addEventListener("keydown", keys);
+  document.addEventListener("pointerdown", away, true);
+  document.addEventListener("wheel", away, { capture: true, passive: true });
+  window.addEventListener("resize", gone);
+  window.addEventListener("blur", gone);
+  opened = { box, el, before, undo: () => {
+    document.removeEventListener("pointerdown", away, true);
+    document.removeEventListener("wheel", away, { capture: true });
+    window.removeEventListener("resize", gone);
+    window.removeEventListener("blur", gone);
+  } };
+  (keyed ? items[0] : box).focus({ preventScroll: true });
+}

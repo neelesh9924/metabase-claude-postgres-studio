@@ -7,8 +7,8 @@
    data-narrow="pull" (under 1180 px the menu pulls out from a bar). No framework, nothing from outside the PC (the fonts
    are in fonts/, the art in art/), WCAG 2.2 AA, every motion still under prefers-reduced-motion. docs/the-look.md says
    how a page uses it, and the bar every page clears.
-   Sections: fonts · colours · base · the menu · controls · panels · dialogs · toasts · empty states · the bar's pieces ·
-   motion · a narrow window */
+   Sections: fonts · colours · base · the menu · controls · panels · dialogs · toasts · right-click options · empty states ·
+   the bar's pieces · motion · a narrow window */
 
 /* ───────────── fonts: Bricolage Grotesque, the display voice; Caveat, the hand, once a screen at most (both SIL Open Font
    License 1.1: fonts/*-OFL.txt) ───────────── */
@@ -289,6 +289,25 @@ select.input { cursor: pointer; }
 .toast .btn:hover:not(:disabled, [aria-disabled="true"]) { background: rgb(255 255 255 / .12); border-color: transparent; box-shadow: none; transform: none; }
 .toast .btn:focus-visible { outline-color: #fff; }
 .toast .btn.act { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ───────────── right-click options (brand.js menu): a thing's own actions in a small list by the pointer, a danger last in
+   red; the thing whose options they are keeps a ring while the list is open ───────────── */
+.ctx-menu { position: fixed; inset: auto; z-index: 95; margin: 0; min-width: 200px; max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px); overflow: hidden auto; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow-3); font: 500 14px/1.3 var(--font);
+  transform-origin: 0 0; animation: ctx-in .14s var(--ease) both; }
+.ctx-menu:focus-visible { outline: none; }
+.ctx-item { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 12px; border-radius: 7px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-item:is(:hover, :focus) { background: var(--accent-soft); color: var(--accent-ink); }
+.ctx-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ctx-item.danger { color: var(--bad); }
+.ctx-item.danger:is(:hover, :focus) { background: var(--bad-soft); color: var(--bad); }
+.ctx-item[aria-disabled="true"], .ctx-item[aria-disabled="true"]:is(:hover, :focus) { background: none; color: var(--text-3); cursor: default; }
+.ctx-menu hr { margin: 5px 6px; border: 0; border-top: 1px solid var(--line); }
+.ctx-on { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes ctx-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .ctx-menu { animation: none; } }
 
 /* ───────────── empty states: a mark you can't miss, a few words, and what to do ───────────── */
 .empty-pane { min-height: 100%; display: grid; place-items: center; padding: 40px 24px; }

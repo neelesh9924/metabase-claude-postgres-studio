@@ -28,6 +28,7 @@
     // A new dashboard's conversation is a draft. draft is the open one's key; null on the New dashboard screen means not begun.
     // listed is the open draft once the server's list has had it.
     draft: null, drafts: [], listed: null,
+    dashboards: [],   // the sidebar's dashboards, as the server last listed them
     mode: "edit", assist: { rev: -1, key: null, job: null, messages: [], followed: undefined, again: false },
     // answered: the studio has answered once (until then its buttons wait); lastSlug: the dashboard to come back to.
     answered: false, lastSlug: null,
@@ -693,6 +694,20 @@
 
   const isOff = (button) => button.getAttribute("aria-disabled") === "true";
 
+  // A thing's right-click options (brand.js menu) when all its own buttons are in it: those it shows, in their order and
+  // their words, each pressed as a click presses it, so the same code runs and a busy or waiting one stays that way; a
+  // danger (Remove, Delete) last, after a line.
+  function buttonOptions(buttons) {
+    const options = [...buttons].filter((b) => b.getClientRects().length).map((b) => ({
+      label: (b.textContent.trim() || b.getAttribute("aria-label") || "").replace(/\s+/g, " "),
+      run: () => b.click(),
+      disabled: b.disabled || isOff(b),
+      danger: b.classList.contains("danger"),
+    }));
+    const danger = options.filter((o) => o.danger);
+    return danger.length ? [...options.filter((o) => !o.danger), "-", ...danger] : options;
+  }
+
   // A copy button, as in the owner's other studios: a copy icon and a label; pressed, "Copied" and the copied look for
   // a moment, said to a screen reader. square: the icon alone, named by the label, and a check for that moment instead.
   // text: the words, or a function that gives them when it is pressed.
@@ -1343,6 +1358,7 @@
   // The dashboards, drawn again only when one of them or where it stands changes, so the button the owner is on keeps
   // the focus; when they are drawn again, the focus stays on the same dashboard's button.
   function renderList(dashboards) {
+    state.dashboards = dashboards;
     const job = state.assist.job;
     const rows = dashboards.map((d) => {
       const status = statusOf(d);
@@ -1385,11 +1401,7 @@
     drawIfChanged(box, JSON.stringify(rows), () => {
       const on = focusedKey(box);
       box.replaceChildren(...rows.map((row) => {
-        const open = () => {
-          state.draft = row.key;
-          showPage("new");
-          poll();
-        };
+        const open = () => showDraft(row.key);
         return h("button", { class: "nav-item", type: "button", "aria-current": String(row.current), title: row.title, "data-key": row.key, onclick: open },
           icon("sparkle", 17),
           h("span", { class: "nav-text" }, h("span", { class: "name" }, row.title), h("span", { class: "sub" }, row.sub)),
@@ -1397,6 +1409,12 @@
       }));
       if (on) focusFirst(keyed(box, on));
     });
+  }
+
+  function showDraft(key) {
+    state.draft = key;
+    showPage("new");
+    poll();
   }
 
   async function loadDashboard(slug) {
@@ -2315,8 +2333,7 @@
       liveFooter(closeButton("Cancel"), clear));
   }
 
-  function askRemoveDraft() {
-    const draft = openDraft();
+  function askRemoveDraft(draft = openDraft()) {
     if (!draft) return;
     const title = h("h2", null, `Remove the draft “${draft.title}”?`);
     const remove = h("button", { class: "btn danger", type: "button" }, "Remove");
@@ -2456,6 +2473,8 @@
     dialog: $("liveDialog"),
     showDialog, closeDialog, liveList, liveFooter, closeButton, copyButton,
     announce, whileBusy, focusFirst, drawIfChanged,
+    menu: (root, selector, options) => brand && brand.menu(root, selector, options),
+    buttonOptions,
     refresh: () => poll(),
     go,
     askRemove,
@@ -2483,10 +2502,14 @@
   $("emptyNew").addEventListener("click", () => go("new"));
   $("newDash").addEventListener("click", () => go("new"));
 
+  function dashboardSettings(spec) {
+    if (window.studioDashboard) window.studioDashboard.open(ui, spec);
+    else askRemove(spec);
+  }
+
   $("dashSettings").addEventListener("click", () => {
     if (isOff($("dashSettings")) || !state.spec) return;
-    if (window.studioDashboard) window.studioDashboard.open(ui, state.spec);
-    else askRemove(state.spec);
+    dashboardSettings(state.spec);
   });
 
   $("refreshAll").addEventListener("click", () => {
@@ -2551,6 +2574,36 @@
     poll();
   });
 
+  // ---------- right-click options (brand.js menu): each thing's own actions, in the same words, run by the same code ----------
+  // Settings, the Trash and the Versions put theirs on their own lists, through ui.menu. The sidebar's tabs have none.
+
+  const CARD_TOOLS = ["show", "hide", "table", "code", "refresh", "copy", "anyway", "fix"].map((tool) => `button[data-tool="${tool}"]`).join(", ");
+
+  function rightClicks() {
+    // A dashboard: open it, the gear's settings, and Remove, which asks as the gear's does and moves it to the Trash.
+    brand.menu($("list"), ".nav-item", (el) => {
+      const d = state.dashboards.find((one) => one.slug === el.dataset.key);
+      if (!d) return [];
+      const off = state.offline || !state.answered;   // as the gear waits
+      return [{ label: "Open", run: () => select(d.slug) }, { label: "Dashboard settings", disabled: off, run: () => dashboardSettings(d) },
+        "-", { label: "Remove from the studio…", danger: true, disabled: off, run: () => askRemove(d) }];
+    });
+    // A draft: open it, and remove it as its own screen does (not while Claude works on it).
+    brand.menu($("drafts"), ".nav-item", (el) => {
+      const d = state.drafts.find((one) => one.key === el.dataset.key);
+      if (!d) return [];
+      const job = state.assist.job;
+      return [{ label: "Open", run: () => showDraft(d.key) }, "-",
+        { label: "Remove this draft…", danger: true, disabled: working(job) && job.key === d.key, run: () => askRemoveDraft(d) }];
+    });
+    brand.menu($("grid"), ".card", (el) => buttonOptions(el.querySelectorAll(CARD_TOOLS)));
+    // Claude's reply: on a plan, Build this dashboard first; then Copy.
+    brand.menu($("thread"), ".msg.claude", (el) => buttonOptions([...el.querySelectorAll(".plan-foot button"), ...el.querySelectorAll(".msg-who button")]));
+    // A file attached to the next request: Remove, as its × does.
+    brand.menu($("askFiles"), ".att-chip", (el) => (attached ? [{ label: "Remove", danger: true,
+      run: () => attached.remove([...$("askFiles").querySelectorAll(".att-chip")].indexOf(el)) }] : []));
+  }
+
   // Attachments: the paperclip, files dropped on the panel or pasted, their chips. static/attach.js is shared, byte for
   // byte, with the other studios; it is a module, so it comes in by import().
   import("/static/attach.js").then((module) => {
@@ -2567,6 +2620,7 @@
   // menu's buttons and links and of the empty page, and the first drawing.
   import("/static/brand.js").then((module) => {
     brand = module;
+    rightClicks();
   }).catch(() => {}).finally(() => {
     for (const [id, name] of [["newDash", "new"], ["openSettings", "settings"], ["openTrash", "trash"]]) {
       $(id).prepend(h("span", { class: "nav-mark", "aria-hidden": "true" }, art(name)));

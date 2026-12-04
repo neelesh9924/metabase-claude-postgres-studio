@@ -105,6 +105,12 @@ layout and its own parts.
 - `.hand`: a note in Caveat, with an arrow from `brand.js`.
 - `.view-turn`: the area that changes between pages.
 
+**Right-click options**
+- Every thing with buttons of its own (a card, a row, a tile, a file) opens a list of those same actions on a
+  right-click, in the same words and run by the same code: one action, one way.
+- Delete comes last, in red, and goes where the studio's own Delete goes: to the Trash where the studio has one, with
+  the same confirmation. Nothing outside this PC is deleted from a right-click that a button can't already delete.
+
 **brand.js**
 - `enter`: the first few rise in turn.
 - `fill`: gauges fill.
@@ -115,6 +121,9 @@ layout and its own parts.
 - `arrow(way)`: a hand-drawn arrow, pointing left, right or down.
 - `land(stamp)`: a stamp lands.
 - `fly(from, name)`: a sticker flies off.
+- `menu(root, selector, options)`: a thing's options on a right-click, the menu key or Shift+F10 (`.ctx-menu`).
+  `options(el)` lists `{ label, run, danger, disabled }` and `"-"` for a line. A field, a link and picked words keep
+  the browser's own menu.
 - `turn(update)`: a page changes as one. The page changes at once, so whatever is under the pointer can be pressed
   right away (a browser's view transition swallows every press while it plays, so none is used), then each
   `.view-turn` area rises in. Under reduced motion it only changes.

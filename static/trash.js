@@ -14,6 +14,7 @@ window.studioTrash = (() => {
   const sizeOf = (bytes) => (bytes >= MB ? `${(bytes / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
   const joined = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] || "");
   let said = null;   // { text, kind, open, at, fresh }: what the last Put back or Delete did
+  const listening = new WeakSet();   // the boxes whose rows have their right-click options
 
   function put(box, ...pieces) {
     box.replaceChildren(...pieces.flat().filter(Boolean));
@@ -31,6 +32,11 @@ window.studioTrash = (() => {
   async function render(ui, box) {
     // the page's own sentence, at its top (app.css .top-lede)
     put(document.getElementById("topLede"), ui.h("p", null, "What you removed, newest first. Put one back, or delete it forever."));
+    if (!listening.has(box)) {
+      // A row's right-click: its own Put back, then Delete forever…, which asks first, as its buttons do.
+      listening.add(box);
+      ui.menu(box, ".trash-row", (el) => ui.buttonOptions(el.querySelectorAll(".trash-actions button")));
+    }
     if (said && Date.now() - said.at > SAID_MS) said = null;
     if (!box.childElementCount) put(box, panel(ui, ui.h("p", { class: "live-soft" }, "Reading the Trash…")));
     let reply = null;
