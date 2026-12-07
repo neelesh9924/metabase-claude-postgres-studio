@@ -1,0 +1,54 @@
+{
+  "name": "Sample (made-up numbers)",
+  "description": "Shows every card type. The numbers are generated in the query; no business table is read.",
+  "cards": [
+    { "key": "today_heading", "display": "heading", "text": "Today", "row": 0, "col": 0, "size_x": 24, "size_y": 1 },
+    {
+      "key": "orders_today", "name": "Orders today", "display": "scalar",
+      "row": 1, "col": 0, "size_x": 6, "size_y": 3
+    },
+    {
+      "key": "revenue_trend", "name": "Revenue", "display": "smartscalar",
+      "viz": {
+        "scalar.field": "Revenue",
+        "column_settings": { "[\"name\",\"Revenue\"]": { "number_style": "currency", "currency": "USD", "decimals": 0 } }
+      },
+      "row": 1, "col": 6, "size_x": 6, "size_y": 3
+    },
+    {
+      "key": "cakes_trend", "name": "Cakes sold", "display": "smartscalar",
+      "viz": { "scalar.field": "Cakes sold" },
+      "row": 1, "col": 12, "size_x": 6, "size_y": 3
+    },
+    {
+      "key": "club_members", "name": "Club members", "display": "scalar",
+      "row": 1, "col": 18, "size_x": 6, "size_y": 3
+    },
+    { "key": "trend_heading", "display": "heading", "text": "Last 30 days", "row": 4, "col": 0, "size_x": 24, "size_y": 1 },
+    {
+      "key": "daily_orders", "name": "Orders per day", "display": "line",
+      "viz": { "graph.dimensions": ["Day"], "graph.metrics": ["Orders"] },
+      "row": 5, "col": 0, "size_x": 12, "size_y": 6
+    },
+    {
+      "key": "daily_by_store", "name": "Orders per day by store", "display": "bar",
+      "viz": { "graph.dimensions": ["Day", "Store"], "graph.metrics": ["Orders"], "stackable.stack_type": "stacked" },
+      "row": 5, "col": 12, "size_x": 12, "size_y": 6
+    },
+    {
+      "key": "top_cakes", "name": "Top cakes", "display": "row",
+      "viz": { "graph.dimensions": ["Cake"], "graph.metrics": ["Orders"] },
+      "row": 11, "col": 0, "size_x": 8, "size_y": 6
+    },
+    {
+      "key": "payment_split", "name": "Orders by payment", "display": "pie",
+      "viz": { "pie.dimension": "Payment", "pie.metric": "Orders" },
+      "row": 11, "col": 8, "size_x": 8, "size_y": 6
+    },
+    {
+      "key": "stores", "name": "Stores", "display": "table",
+      "viz": { "column_settings": { "[\"name\",\"Revenue\"]": { "number_style": "currency", "currency": "USD", "decimals": 0 } } },
+      "row": 11, "col": 16, "size_x": 8, "size_y": 6
+    }
+  ]
+}
