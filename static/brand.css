@@ -372,7 +372,7 @@ select.input { cursor: pointer; }
 .flood :is(.search-box .icon) { color: #4f5a54; }
 
 /* a page's top as a flood: its title large with a line under it, its figures on seals, its buttons, and its sticker
-   large at the side, hanging over the edge; the page puts it full width at its top */
+   large at the side, inside its band and clear of its edge; the page puts it full width at its top */
 .flood-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px 36px; }
 .flood-words { display: grid; gap: 14px; align-content: center; min-width: 0; }
 .flood-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }

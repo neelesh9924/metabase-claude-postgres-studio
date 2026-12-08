@@ -114,7 +114,7 @@ def find_browser(override):
 
 
 def open_window(browser, url):
-    return subprocess.Popen([browser, f"--app={url}", f"--user-data-dir={PROFILE}", "--window-size=1500,950",
+    return subprocess.Popen([browser, f"--app={url}", f"--user-data-dir={PROFILE}", "--start-maximized",
                              "--no-first-run", "--no-default-browser-check"], cwd=str(ROOT))
 
 
@@ -138,7 +138,7 @@ def fail(reasons, browser_override=""):
     page.write_text(ERROR_PAGE.format(items=items, log=html.escape(str(LOG))), encoding="utf-8")
     browser = find_browser(browser_override)
     if browser:
-        subprocess.Popen([browser, f"--app={page.as_uri()}", f"--user-data-dir={PROFILE}",
+        subprocess.Popen([browser, f"--app={page.as_uri()}", f"--user-data-dir={PROFILE}", "--start-maximized",
                           "--no-first-run", "--no-default-browser-check"])
     else:
         import ctypes
